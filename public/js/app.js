@@ -353,7 +353,7 @@ async function renderArchive() {
       </div>
       ${buildLanguageSelect(appState.language)}
     </div>
-    <div id="archive-date-label" class="date-label">${formatDate(archiveDate)}</div>
+    <div id="archive-date-label" class="date-label">${formatDate(archiveDate)} <span style="font-weight:400;color:var(--text-muted);font-size:12px">${dates.length > 0 ? `(${dates.indexOf(archiveDate) >= 0 ? dates.length - dates.indexOf(archiveDate) : "?"} of ${dates.length} archived days)` : "(no archives yet)"}</span></div>
     <div id="repo-list" class="repo-list">
       <div class="loading"><div class="spinner"></div> Loading archive...</div>
     </div>
@@ -361,10 +361,21 @@ async function renderArchive() {
 
   const dateInput = document.getElementById("archive-date");
 
-  function shiftDate(days) {
-    const d = new Date(dateInput.value + "T00:00:00");
-    d.setDate(d.getDate() + days);
-    const newDate = d.toISOString().split("T")[0];
+  function shiftDate(direction) {
+    const current = dateInput.value;
+    const idx = dates.indexOf(current);
+    let newDate;
+
+    if (dates.length === 0) {
+      const d = new Date(current + "T00:00:00");
+      d.setDate(d.getDate() + direction);
+      newDate = d.toISOString().split("T")[0];
+    } else if (direction === -1) {
+      newDate = idx >= 0 && idx < dates.length - 1 ? dates[idx + 1] : dates[dates.length - 1];
+    } else {
+      newDate = idx > 0 ? dates[idx - 1] : dates[0];
+    }
+
     dateInput.value = newDate;
     document.getElementById("archive-date-label").textContent =
       formatDate(newDate);
