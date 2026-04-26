@@ -281,6 +281,21 @@ select:focus, input[type="date"]:focus {
   box-shadow: 0 0 0 3px rgba(9,105,218,0.15);
 }
 
+.export-group {
+  display: flex;
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.export-group .toggle-btn {
+  border: none;
+  border-radius: 0;
+  font-size: 12px;
+  padding: 5px 10px;
+}
+.export-group .toggle-btn:not(:last-child) { border-right: 1px solid var(--border); }
+
 .compare-bar {
   display: flex;
   align-items: center;
@@ -582,6 +597,11 @@ select:focus, input[type="date"]:focus {
   font-size: 13px;
   color: var(--text-muted);
   border-top: 1px solid var(--border);
+}
+.footer-stats {
+  margin-top: 6px;
+  font-size: 12px;
+  opacity: 0.7;
 }
 
 .bottom-nav {

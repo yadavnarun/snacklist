@@ -171,6 +171,12 @@ function updateStats() {
     updatedEl.className = "stat-value";
     updatedEl.title = "";
   }
+  const footerStats = document.getElementById("footer-stats");
+  if (footerStats && s) {
+    const parts = [`${formatNum(s.totalReposTracked)} repos tracked`, `${s.daysArchived} days archived`, `${s.languagesTracked} languages`];
+    if (s.oldestSnapshot) parts.push(`since ${s.oldestSnapshot}`);
+    footerStats.textContent = parts.join(" · ");
+  }
 }
 
 function buildLanguageSelect(selected) {
@@ -190,6 +196,41 @@ function escapeHtml(str) {
   const div = document.createElement("div");
   div.textContent = str;
   return div.innerHTML;
+}
+
+function downloadFile(content, filename, type) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function exportRepos(repos, format, prefix) {
+  const date = new Date().toISOString().split("T")[0];
+  const filename = `${prefix}-${date}`;
+  if (format === "json") {
+    downloadFile(JSON.stringify(repos, null, 2), `${filename}.json`, "application/json");
+  } else {
+    const headers = ["rank", "name", "language", "stars", "forks", "todayStars", "description"];
+    const rows = repos.map((r) =>
+      headers.map((h) => {
+        const val = r[h] ?? "";
+        const str = String(val);
+        return str.includes(",") || str.includes('"') || str.includes("\n") ? `"${str.replace(/"/g, '""')}"` : str;
+      }).join(",")
+    );
+    downloadFile([headers.join(","), ...rows].join("\n"), `${filename}.csv`, "text/csv");
+  }
+}
+
+function buildExportMenu(id) {
+  return `<div class="export-group">
+    <button class="toggle-btn" id="${id}-csv" title="Download CSV">CSV</button>
+    <button class="toggle-btn" id="${id}-json" title="Download JSON">JSON</button>
+  </div>`;
 }
 
 function sanitizeColor(color) {
@@ -258,6 +299,7 @@ async function renderTrending() {
       <div class="search-box">
         <input type="text" id="search-input" placeholder="Filter repos..." autocomplete="off">
       </div>
+      ${buildExportMenu("export-trending")}
       <div class="freshness">
         <span class="freshness-dot ${freshClass}"></span>
         Updated ${freshText}
@@ -296,6 +338,8 @@ function setupTrendingListeners() {
   document.getElementById("sort-select")?.addEventListener("change", (e) => {
     sortRepos(e.target.value);
   });
+  document.getElementById("export-trending-csv")?.addEventListener("click", () => exportRepos(currentRepos, "csv", "trending"));
+  document.getElementById("export-trending-json")?.addEventListener("click", () => exportRepos(currentRepos, "json", "trending"));
 }
 
 function sortRepos(sortBy) {
@@ -402,6 +446,7 @@ async function renderArchive() {
         <button class="toggle-btn ${appState.period === "weekly" ? "active" : ""}" data-period="weekly">Weekly</button>
       </div>
       ${buildLanguageSelect(appState.language)}
+      ${buildExportMenu("export-archive")}
       <button class="toggle-btn" id="compare-toggle">Compare</button>
     </div>
     <div id="compare-bar" class="compare-bar" style="display:none">
@@ -453,6 +498,8 @@ async function renderArchive() {
     appState.language = e.target.value;
     loadArchiveData(dateInput.value);
   });
+  document.getElementById("export-archive-csv")?.addEventListener("click", () => exportRepos(currentArchiveRepos, "csv", "archive"));
+  document.getElementById("export-archive-json")?.addEventListener("click", () => exportRepos(currentArchiveRepos, "json", "archive"));
   dateInput.addEventListener("change", (e) => {
     document.getElementById("archive-date-label").textContent = formatDate(
       e.target.value
@@ -526,6 +573,8 @@ async function renderArchive() {
   await loadArchiveData(archiveDate);
 }
 
+let currentArchiveRepos = [];
+
 async function loadArchiveData(date) {
   const container = document.getElementById("repo-list");
   container.innerHTML = `<div class="loading"><div class="spinner"></div> Loading...</div>`;
@@ -570,6 +619,7 @@ async function loadArchiveData(date) {
   const reposWithNew = prevNameSet
     ? data.repos.map((r) => ({ ...r, isNew: !prevNameSet.has(r.name) }))
     : data.repos;
+  currentArchiveRepos = reposWithNew;
 
   container.innerHTML = `
     <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px">
@@ -660,6 +710,11 @@ async function renderAnalytics() {
       </div>
 
       <div class="analytics-card full-width">
+        <h3>Top Newcomers (last 7 days)</h3>
+        ${renderNewcomers(frequency?.repos || [])}
+      </div>
+
+      <div class="analytics-card full-width">
         <h3>Language Distribution (90d)</h3>
         <div id="lang-chart">
           ${renderLanguageChart(langTrends, { ...langTrends?.colors, ...buildLangColorMap(todayData, frequency) })}
@@ -718,6 +773,32 @@ function buildHighlights(todayData) {
       </div>
     </div>
   `;
+}
+
+function renderNewcomers(repos) {
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - 7);
+  const cutoffStr = cutoff.toISOString().split("T")[0];
+  const newcomers = repos
+    .filter((r) => r.firstSeen >= cutoffStr)
+    .sort((a, b) => b.firstSeen > a.firstSeen ? 1 : b.firstSeen < a.firstSeen ? -1 : b.count - a.count)
+    .slice(0, 15);
+
+  if (!newcomers.length) return `<p style="color:var(--text-muted);font-size:14px">No new repos in the last 7 days</p>`;
+
+  return newcomers.map((r) => `
+    <div class="streak-row">
+      <div style="min-width:0">
+        <a href="https://github.com/${escapeHtml(r.name)}" target="_blank" rel="noopener">${escapeHtml(r.name)}</a>
+        ${r.language ? `<span class="freq-lang">${escapeHtml(r.language)}</span>` : ""}
+        ${r.description ? `<div class="freq-desc">${escapeHtml(r.description)}</div>` : ""}
+      </div>
+      <div style="text-align:right;white-space:nowrap">
+        <span class="streak-badge" style="background:var(--green-bg);color:var(--green)">${r.count}d</span>
+        <div style="font-size:11px;color:var(--text-muted)">since ${r.firstSeen}</div>
+      </div>
+    </div>
+  `).join("");
 }
 
 function renderSparkline(dates, allDates) {

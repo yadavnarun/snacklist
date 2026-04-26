@@ -38,3 +38,6 @@
 - Archive date comparison: Compare button reveals two date pickers, shows shared/only-in-A/only-in-B repos side by side
 - Sparkline mini-charts on frequency hall of fame: SVG sparklines showing trending presence over time, dates array added to analytics pipeline
 - Keyboard shortcut help modal: ? key toggles modal listing all shortcuts, Esc/click-outside to dismiss, styled kbd elements
+- Export data: CSV/JSON download buttons on trending and archive pages, proper CSV escaping with Blob URLs
+- Analytics top newcomers: repos first seen in last 7 days section on analytics page, sorted by recency then frequency
+- Footer stats: dynamic stats line showing total repos, days archived, languages, oldest snapshot date
