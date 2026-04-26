@@ -9,8 +9,16 @@
   <meta property="og:description" content="Historical archive of GitHub trending repos with analytics and streak tracking.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://snacklist.narun.in">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="https://snacklist.narun.in/assets/og-image.svg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://snacklist.narun.in/assets/og-image.svg">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📊</text></svg>">
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#0969da">
+  <link rel="apple-touch-icon" href="/assets/icon-192.svg">
+  <link rel="alternate" type="application/rss+xml" title="Snacklist — GitHub Trending" href="/api/feed">
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
@@ -76,5 +84,6 @@
   </nav>
 
   <script src="/js/app.js" type="module"></script>
+  <script>if("serviceWorker"in navigator)navigator.serviceWorker.register("/sw.js");</script>
 </body>
 </html>

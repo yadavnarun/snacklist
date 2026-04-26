@@ -5,6 +5,7 @@ import { onRequestGet as search } from "../functions/api/search.js";
 import { onRequestGet as analytics } from "../functions/api/analytics.js";
 import { onRequestGet as meta } from "../functions/api/meta.js";
 import { onRequestGet as archive } from "../functions/api/archive.js";
+import { onRequestGet as feed } from "../functions/api/feed.js";
 
 function makeRequest(url) {
   return { url };
@@ -319,5 +320,50 @@ describe("archive API", () => {
     assert.equal(res.status, 200);
     const body = await res.json();
     assert.equal(body.count, 1);
+  });
+});
+
+describe("feed API", () => {
+  it("returns valid RSS XML when no data exists", async () => {
+    const res = await feed({ env: makeEnv() });
+    assert.equal(res.headers.get("Content-Type"), "application/rss+xml; charset=utf-8");
+    const body = await res.text();
+    assert.ok(body.includes("<rss version"));
+    assert.ok(body.includes("<channel>"));
+  });
+
+  it("returns top 25 repos as RSS items", async () => {
+    const repos = Array.from({ length: 30 }, (_, i) => ({
+      rank: i + 1,
+      name: `user/repo-${i}`,
+      description: `Desc ${i}`,
+      language: "JavaScript",
+      stars: 100 + i,
+      todayStars: 10 + i,
+    }));
+    const env = makeEnv({
+      "index.json": { availableDates: ["2026-04-27"] },
+      "snapshots/2026-04-27/daily-all.json": { repos },
+    });
+    const res = await feed({ env });
+    const body = await res.text();
+    const itemCount = (body.match(/<item>/g) || []).length;
+    assert.equal(itemCount, 25);
+    assert.ok(body.includes("user/repo-0"));
+    assert.ok(!body.includes("user/repo-29"));
+  });
+
+  it("escapes XML special characters", async () => {
+    const env = makeEnv({
+      "index.json": { availableDates: ["2026-04-27"] },
+      "snapshots/2026-04-27/daily-all.json": {
+        repos: [{ rank: 1, name: "user/test&repo", description: '<script>"hello"</script>', stars: 10 }],
+      },
+    });
+    const res = await feed({ env });
+    const body = await res.text();
+    assert.ok(body.includes("&amp;"));
+    assert.ok(body.includes("&lt;script&gt;"));
+    assert.ok(!body.includes("<script>"));
   });
 });

@@ -32,3 +32,6 @@
 - Staleness indicator: stats bar "Last Updated" turns orange >13h, red >24h with tooltip; refresh button clears fetch cache
 - Scraper fallback selectors: findFirst() tries multiple CSS selectors per element, SEL config for row/name/desc/lang/stars/forks/delta/avatars
 - Mobile UX: fixed bottom nav bar on small screens, touch swipe left/right on archive to navigate dates
+- PWA: manifest.json, SVG icons, service worker (cache-first static, network-first API with offline fallback), installable
+- RSS feed: /api/feed endpoint returns RSS 2.0 XML with top 25 daily trending repos, XML escaping, autodiscovery link, 3 tests
+- Open Graph preview: static SVG OG image (1200x630), og:image + twitter:image meta tags, summary_large_image card
