@@ -8,7 +8,9 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-async function fetchPage(url) {
+const MAX_RETRIES = 3;
+
+async function fetchPage(url, attempt = 1) {
   const res = await fetch(url, {
     headers: {
       "User-Agent":
@@ -17,6 +19,15 @@ async function fetchPage(url) {
       "Accept-Language": "en-US,en;q=0.9",
     },
   });
+
+  if (res.status === 429 && attempt < MAX_RETRIES) {
+    const retryAfter = parseInt(res.headers.get("retry-after") || "10", 10);
+    const backoff = retryAfter * 1000 * attempt;
+    console.warn(`Rate limited on ${url}, retrying in ${backoff / 1000}s (attempt ${attempt}/${MAX_RETRIES})`);
+    await sleep(backoff);
+    return fetchPage(url, attempt + 1);
+  }
+
   if (!res.ok) throw new Error(`${res.status} fetching ${url}`);
   return res.text();
 }

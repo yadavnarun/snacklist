@@ -229,6 +229,12 @@ async function renderTrending() {
         <button class="toggle-btn ${appState.period === "weekly" ? "active" : ""}" data-period="weekly">Weekly</button>
       </div>
       ${buildLanguageSelect(appState.language)}
+      <select id="sort-select">
+        <option value="rank">Rank</option>
+        <option value="stars">Total Stars</option>
+        <option value="delta">Stars Today</option>
+        <option value="name">Name</option>
+      </select>
       <div class="search-box">
         <input type="text" id="search-input" placeholder="Filter repos..." autocomplete="off">
       </div>
@@ -266,6 +272,28 @@ function setupTrendingListeners() {
   document.getElementById("search-input")?.addEventListener("input", (e) => {
     filterRepos(e.target.value);
   });
+  document.getElementById("sort-select")?.addEventListener("change", (e) => {
+    sortRepos(e.target.value);
+  });
+}
+
+function sortRepos(sortBy) {
+  const sorted = [...currentRepos];
+  switch (sortBy) {
+    case "stars":
+      sorted.sort((a, b) => b.stars - a.stars);
+      break;
+    case "delta":
+      sorted.sort((a, b) => (b.todayStars || 0) - (a.todayStars || 0));
+      break;
+    case "name":
+      sorted.sort((a, b) => a.name.localeCompare(b.name));
+      break;
+    default:
+      sorted.sort((a, b) => a.rank - b.rank);
+  }
+  const container = document.getElementById("repo-list");
+  container.innerHTML = sorted.map(renderRepoCard).join("");
 }
 
 function filterRepos(query) {
