@@ -47,3 +47,5 @@
 - API /api/repo?name= endpoint for direct repo history lookup from frequency data, 5 tests, repo detail page uses it
 - Archive calendar heatmap: SVG 90-day grid showing archived dates (green), selected (blue), clickable to navigate
 - Analytics weekly digest: ISO week breakdown showing repos/langs/days per week with top repo links
+- Performance: paginated repo list (25 per page) with "Show more" button on trending and archive pages
+- Share button: copy link to current view (archive date, period, language filters) to clipboard with "Copied!" feedback

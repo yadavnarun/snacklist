@@ -634,6 +634,21 @@ select:focus, input[type="date"]:focus {
   font-variant-numeric: tabular-nums;
 }
 
+.load-more-btn {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  margin-top: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.load-more-btn:hover { background: var(--surface-hover); }
+
 .repo-history-link {
   display: block;
   font-size: 11px;

@@ -241,6 +241,43 @@ function buildExportMenu(id) {
   </div>`;
 }
 
+function getShareUrl() {
+  const { page } = parseHash();
+  const params = new URLSearchParams();
+  if (appState.period !== "daily") params.set("period", appState.period);
+  if (appState.language !== "all") params.set("lang", appState.language);
+  if (page === "archive") {
+    const dateInput = document.getElementById("archive-date");
+    if (dateInput?.value) params.set("date", dateInput.value);
+  }
+  const qs = params.toString();
+  const base = location.origin + location.pathname;
+  return `${base}#/${page || "trending"}${qs ? "?" + qs : ""}`;
+}
+
+function shareCurrentView(btn) {
+  const url = getShareUrl();
+  navigator.clipboard.writeText(url).then(() => {
+    const prev = btn.textContent;
+    btn.textContent = "Copied!";
+    setTimeout(() => { btn.textContent = prev; }, 1500);
+  }, () => {
+    const input = document.createElement("input");
+    input.value = url;
+    document.body.appendChild(input);
+    input.select();
+    document.execCommand("copy");
+    document.body.removeChild(input);
+    const prev = btn.textContent;
+    btn.textContent = "Copied!";
+    setTimeout(() => { btn.textContent = prev; }, 1500);
+  });
+}
+
+function buildShareButton() {
+  return '<button class="toggle-btn share-btn" title="Copy link to current view">Share</button>';
+}
+
 function sanitizeColor(color) {
   if (!color) return null;
   return /^#[0-9a-fA-F]{3,8}$/.test(color) ? color : null;
@@ -309,6 +346,7 @@ async function renderTrending() {
         <input type="text" id="search-input" placeholder="Filter repos..." autocomplete="off">
       </div>
       ${buildExportMenu("export-trending")}
+      ${buildShareButton()}
       <div class="freshness">
         <span class="freshness-dot ${freshClass}"></span>
         Updated ${freshText}
@@ -349,6 +387,7 @@ function setupTrendingListeners() {
   });
   document.getElementById("export-trending-csv")?.addEventListener("click", () => exportRepos(currentRepos, "csv", "trending"));
   document.getElementById("export-trending-json")?.addEventListener("click", () => exportRepos(currentRepos, "json", "trending"));
+  document.querySelector("#app .share-btn")?.addEventListener("click", (e) => shareCurrentView(e.target));
 }
 
 function sortRepos(sortBy) {
@@ -434,8 +473,28 @@ async function loadTrendingData() {
     <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px">
       ${currentRepos.length} repos trending ${periodLabel}${newCount > 0 ? ` &middot; <span style="color:var(--green)">${newCount} new</span>` : ""}
     </p>
-    ${currentRepos.map(renderRepoCard).join("")}
+    <div id="repo-cards"></div>
   `;
+  renderPagedList(currentRepos, document.getElementById("repo-cards"));
+}
+
+const PAGE_SIZE = 25;
+
+function renderPagedList(repos, container) {
+  let shown = 0;
+  function showMore() {
+    const batch = repos.slice(shown, shown + PAGE_SIZE);
+    const existingBtn = container.querySelector(".load-more-btn");
+    if (existingBtn) existingBtn.remove();
+    container.insertAdjacentHTML("beforeend", batch.map(renderRepoCard).join(""));
+    shown += batch.length;
+    if (shown < repos.length) {
+      container.insertAdjacentHTML("beforeend",
+        `<button class="load-more-btn">Show more (${repos.length - shown} remaining)</button>`);
+      container.querySelector(".load-more-btn").addEventListener("click", showMore);
+    }
+  }
+  showMore();
 }
 
 function renderHeatmap(availableDates, selectedDate) {
@@ -486,7 +545,10 @@ function renderHeatmap(availableDates, selectedDate) {
 async function renderArchive() {
   const app = document.getElementById("app");
   const dates = appState.index?.availableDates || [];
+  const { params: hashParams } = parseHash();
+  const requestedDate = hashParams.get("date");
   const archiveDate =
+    requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) ? requestedDate :
     dates.length > 0 ? dates[0] : appState.date;
 
   const secondDate = dates.length > 1 ? dates[1] : archiveDate;
@@ -503,6 +565,7 @@ async function renderArchive() {
       </div>
       ${buildLanguageSelect(appState.language)}
       ${buildExportMenu("export-archive")}
+      ${buildShareButton()}
       <button class="toggle-btn" id="compare-toggle">Compare</button>
     </div>
     <div id="compare-bar" class="compare-bar" style="display:none">
@@ -569,6 +632,7 @@ async function renderArchive() {
   });
   document.getElementById("export-archive-csv")?.addEventListener("click", () => exportRepos(currentArchiveRepos, "csv", "archive"));
   document.getElementById("export-archive-json")?.addEventListener("click", () => exportRepos(currentArchiveRepos, "json", "archive"));
+  document.querySelector("#app .share-btn")?.addEventListener("click", (e) => shareCurrentView(e.target));
   dateInput.addEventListener("change", (e) => {
     document.getElementById("archive-date-label").textContent = formatDate(
       e.target.value
@@ -694,8 +758,9 @@ async function loadArchiveData(date) {
     <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px">
       ${data.repos.length} repos &middot; Captured ${data.fetchedAt ? new Date(data.fetchedAt).toLocaleString() : date}${diffHtml}
     </p>
-    ${reposWithNew.map(renderRepoCard).join("")}
+    <div id="archive-cards"></div>
   `;
+  renderPagedList(reposWithNew, document.getElementById("archive-cards"));
 }
 
 // --- ANALYTICS PAGE ---
