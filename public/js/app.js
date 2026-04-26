@@ -159,9 +159,18 @@ function updateStats() {
   document.getElementById("stat-langs").textContent = s
     ? s.languagesTracked
     : "—";
-  document.getElementById("stat-updated").textContent = s
-    ? timeAgo(s.lastUpdated)
-    : "—";
+  const updatedEl = document.getElementById("stat-updated");
+  if (s?.lastUpdated) {
+    const hoursAgo = (Date.now() - new Date(s.lastUpdated).getTime()) / 3600000;
+    updatedEl.textContent = timeAgo(s.lastUpdated);
+    updatedEl.classList.toggle("stale-warn", hoursAgo > 13 && hoursAgo <= 24);
+    updatedEl.classList.toggle("stale-error", hoursAgo > 24);
+    updatedEl.title = hoursAgo > 13 ? "Data may be outdated — scraper hasn’t run recently" : "";
+  } else {
+    updatedEl.textContent = "—";
+    updatedEl.className = "stat-value";
+    updatedEl.title = "";
+  }
 }
 
 function buildLanguageSelect(selected) {
@@ -278,6 +287,7 @@ function setupTrendingListeners() {
     loadTrendingData();
   });
   document.getElementById("refresh-btn")?.addEventListener("click", () => {
+    fetchCache.clear();
     loadTrendingData();
   });
   document.getElementById("search-input")?.addEventListener("input", (e) => {
@@ -440,6 +450,21 @@ async function renderArchive() {
     );
     loadArchiveData(e.target.value);
   });
+
+  let touchStartX = 0;
+  let touchStartY = 0;
+  const repoList = document.getElementById("repo-list");
+  repoList.addEventListener("touchstart", (e) => {
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+  repoList.addEventListener("touchend", (e) => {
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 2) {
+      shiftDate(dx < 0 ? -1 : 1);
+    }
+  }, { passive: true });
 
   await loadArchiveData(archiveDate);
 }
@@ -746,7 +771,7 @@ function route() {
   if (params.has("period")) appState.period = params.get("period");
   if (params.has("lang")) appState.language = params.get("lang");
 
-  document.querySelectorAll(".nav-link").forEach((link) => {
+  document.querySelectorAll(".nav-link, .bottom-nav-item").forEach((link) => {
     const isActive = link.dataset.page === page;
     link.classList.toggle("active", isActive);
     if (isActive) link.setAttribute("aria-current", "page");

@@ -32,14 +32,36 @@ async function fetchPage(url, attempt = 1) {
   return res.text();
 }
 
+function findFirst($el, selectors) {
+  for (const sel of selectors) {
+    const found = $el.find(sel);
+    if (found.length) return found;
+  }
+  return $el.find(selectors[0]);
+}
+
+const SEL = {
+  row: ["article.Box-row", "article[class*='Box-row']", ".Box article", "[data-hpc] article"],
+  name: ["h2 a", "h1 a", ".h3 a"],
+  desc: ["p.col-9", "p"],
+  lang: ['[itemprop="programmingLanguage"]', ".programmingLanguage", "span[itemprop='programmingLanguage']"],
+  langColor: [".repo-language-color", "[class*='repo-language-color']", ".language-color"],
+  stars: ['a[href$="/stargazers"]', 'a[href*="stargazers"]'],
+  forks: ['a[href$="/forks"]', 'a[href*="forks"]', 'a[href$="/network/members"]'],
+  delta: [".float-sm-right", ".d-inline-block.float-sm-right", "[class*='float-sm']"],
+  avatars: ['a[data-hovercard-type="user"] img', "span a img", ".avatar-user"],
+};
+
 export function parseRepos(html, period, language) {
   const $ = cheerio.load(html);
   const repos = [];
 
-  $("article.Box-row").each((i, el) => {
+  const rowSelector = SEL.row.find((s) => $(s).length > 0) || SEL.row[0];
+
+  $(rowSelector).each((i, el) => {
     const $el = $(el);
 
-    const nameEl = $el.find("h2 a");
+    const nameEl = findFirst($el, SEL.name);
     const fullName = nameEl
       .text()
       .replace(/\s+/g, "")
@@ -47,34 +69,31 @@ export function parseRepos(html, period, language) {
       .trim();
     if (!fullName) return;
 
-    const description = $el.find("p").text().trim() || "";
+    const description = findFirst($el, SEL.desc).text().trim() || "";
 
-    const langEl = $el.find('[itemprop="programmingLanguage"]');
+    const langEl = findFirst($el, SEL.lang);
     const repoLanguage = langEl.text().trim() || null;
-    const langColorEl = $el.find(".repo-language-color");
+    const langColorEl = findFirst($el, SEL.langColor);
     const languageColor =
       langColorEl.css("background-color") ||
       langColorEl.attr("style")?.match(/background-color:\s*([^;]+)/)?.[1] ||
       null;
 
-    const starsText = $el
-      .find('a[href$="/stargazers"]')
+    const starsText = findFirst($el, SEL.stars)
       .first()
       .text()
       .trim()
       .replace(/,/g, "");
     const stars = parseInt(starsText, 10) || 0;
 
-    const forksText = $el
-      .find('a[href$="/forks"]')
+    const forksText = findFirst($el, SEL.forks)
       .first()
       .text()
       .trim()
       .replace(/,/g, "");
     const forks = parseInt(forksText, 10) || 0;
 
-    const deltaText = $el
-      .find(".float-sm-right, .d-inline-block.float-sm-right")
+    const deltaText = findFirst($el, SEL.delta)
       .text()
       .trim();
     const deltaMatch = deltaText.match(
@@ -85,8 +104,7 @@ export function parseRepos(html, period, language) {
       : 0;
 
     const builtBy = [];
-    $el
-      .find('a[data-hovercard-type="user"] img, span a img')
+    findFirst($el, SEL.avatars)
       .each((_, img) => {
         const avatar = $(img).attr("src") || "";
         const alt = $(img).attr("alt") || "";

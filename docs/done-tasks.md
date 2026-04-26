@@ -29,3 +29,6 @@
 - Error boundary UI: showError() with retry button, wraps route() and init() to catch render/API failures
 - Frontend API response caching: in-memory Map with 5min TTL, 100-entry cap, avoids re-fetching same URL on navigation
 - Accessibility: skip-link, ARIA labels on nav/search/stats, aria-live on main, aria-current on nav, sr-only class, role=search/listbox/option
+- Staleness indicator: stats bar "Last Updated" turns orange >13h, red >24h with tooltip; refresh button clears fetch cache
+- Scraper fallback selectors: findFirst() tries multiple CSS selectors per element, SEL config for row/name/desc/lang/stars/forks/delta/avatars
+- Mobile UX: fixed bottom nav bar on small screens, touch swipe left/right on archive to navigate dates
