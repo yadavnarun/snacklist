@@ -119,7 +119,7 @@ function renderRepoCard(repo) {
     <div class="repo-card">
       <div class="repo-rank">#${repo.rank}</div>
       <div class="repo-info">
-        <div class="repo-name"><a href="${escapeHtml(repo.url)}" target="_blank" rel="noopener">${escapeHtml(repo.name)}</a></div>
+        <div class="repo-name"><a href="${escapeHtml(repo.url)}" target="_blank" rel="noopener">${escapeHtml(repo.name)}</a>${repo.isNew ? '<span class="new-badge">NEW</span>' : ""}</div>
         ${repo.description ? `<div class="repo-desc">${escapeHtml(repo.description)}</div>` : ""}
         <div class="repo-meta">
           ${repo.language ? `<span>${langDot} ${escapeHtml(repo.language)}</span>` : ""}
@@ -217,9 +217,18 @@ async function loadTrendingData() {
   const container = document.getElementById("repo-list");
   container.innerHTML = `<div class="loading"><div class="spinner"></div> Loading...</div>`;
 
-  const data = await fetchJSON(
-    `${API}/trending?period=${appState.period}&lang=${appState.language}&date=${appState.date}`
-  );
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const yesterdayStr = yesterday.toISOString().split("T")[0];
+
+  const [data, prevData] = await Promise.all([
+    fetchJSON(
+      `${API}/trending?period=${appState.period}&lang=${appState.language}&date=${appState.date}`
+    ),
+    fetchJSON(
+      `${API}/trending?period=${appState.period}&lang=${appState.language}&date=${yesterdayStr}`
+    ),
+  ]);
 
   if (!data?.repos?.length) {
     currentRepos = [];
@@ -232,8 +241,20 @@ async function loadTrendingData() {
     return;
   }
 
-  currentRepos = data.repos;
-  container.innerHTML = data.repos.map(renderRepoCard).join("");
+  const prevNames = new Set((prevData?.repos || []).map((r) => r.name));
+  currentRepos = data.repos.map((r) => ({
+    ...r,
+    isNew: prevData?.repos?.length > 0 && !prevNames.has(r.name),
+  }));
+
+  const periodLabel = appState.period === "daily" ? "today" : "this week";
+  const newCount = currentRepos.filter((r) => r.isNew).length;
+  container.innerHTML = `
+    <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px">
+      ${currentRepos.length} repos trending ${periodLabel}${newCount > 0 ? ` &middot; <span style="color:var(--green)">${newCount} new</span>` : ""}
+    </p>
+    ${currentRepos.map(renderRepoCard).join("")}
+  `;
 }
 
 // --- ARCHIVE PAGE ---
@@ -430,13 +451,19 @@ function renderFrequencyList(repos, maxCount) {
   return repos
     .slice(0, 20)
     .map(
-      (r) => `
+      (r, i) => `
     <div class="freq-row">
+      <span class="freq-rank">${i + 1}</span>
       <div style="flex:1;min-width:0">
-        <a href="https://github.com/${escapeHtml(r.name)}" target="_blank" rel="noopener">${escapeHtml(r.name)}</a>
+        <div><a href="https://github.com/${escapeHtml(r.name)}" target="_blank" rel="noopener">${escapeHtml(r.name)}</a>
+        ${r.language ? `<span class="freq-lang">${escapeHtml(r.language)}</span>` : ""}</div>
+        ${r.description ? `<div class="freq-desc">${escapeHtml(r.description)}</div>` : ""}
         <div class="freq-bar" style="width:${(r.count / maxCount) * 100}%"></div>
       </div>
-      <span style="font-weight:600;margin-left:12px;color:var(--text-secondary)">${r.count}d</span>
+      <div style="text-align:right;margin-left:12px;white-space:nowrap">
+        <span style="font-weight:600;color:var(--text-secondary)">${r.count}d</span>
+        <div style="font-size:11px;color:var(--text-muted)">${r.firstSeen === r.lastSeen ? r.firstSeen : `${r.firstSeen} — ${r.lastSeen}`}</div>
+      </div>
     </div>
   `
     )
