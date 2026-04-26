@@ -344,6 +344,41 @@ select:focus, input[type="date"]:focus {
 }
 .empty-state h3 { font-size: 18px; margin-bottom: 8px; color: var(--text-secondary); }
 
+.highlights {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.highlight-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  text-align: center;
+  border-top: 3px solid var(--accent);
+}
+.highlight-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+.highlight-value {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.highlight-value a { color: var(--accent); }
+.highlight-sub {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
 .analytics-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -460,6 +495,7 @@ select:focus, input[type="date"]:focus {
 
 @media (max-width: 768px) {
   .stats-bar { grid-template-columns: repeat(2, 1fr); }
+  .highlights { grid-template-columns: repeat(2, 1fr); }
   .analytics-grid { grid-template-columns: 1fr; }
   .controls { flex-direction: column; align-items: stretch; }
   .freshness { margin-left: 0; justify-content: center; }

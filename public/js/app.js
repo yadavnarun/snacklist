@@ -355,13 +355,14 @@ async function renderAnalytics() {
   const app = document.getElementById("app");
   app.innerHTML = `<div class="loading"><div class="spinner"></div> Loading analytics...</div>`;
 
-  const [frequency, streaks, langTrends] = await Promise.all([
+  const [frequency, streaks, langTrends, todayData] = await Promise.all([
     fetchJSON(`${API}/analytics?type=frequency`),
     fetchJSON(`${API}/analytics?type=streaks`),
     fetchJSON(`${API}/analytics?type=language-trends`),
+    fetchJSON(`${API}/trending?period=daily&lang=all`),
   ]);
 
-  if (!frequency && !streaks && !langTrends) {
+  if (!frequency && !streaks && !langTrends && !todayData) {
     app.innerHTML = `
       <div class="empty-state">
         <h3>No analytics yet</h3>
@@ -372,8 +373,10 @@ async function renderAnalytics() {
   }
 
   const maxCount = frequency?.repos?.[0]?.count || 1;
+  const highlights = buildHighlights(todayData);
 
   app.innerHTML = `
+    ${highlights}
     <div class="analytics-grid">
       <div class="analytics-card full-width">
         <h3>Hall of Fame — Most Frequently Trending (90d)</h3>
@@ -447,6 +450,43 @@ async function renderAnalytics() {
       max
     );
   });
+}
+
+function buildHighlights(todayData) {
+  if (!todayData?.repos?.length) return "";
+  const repos = todayData.repos;
+
+  const hottest = repos.reduce((a, b) =>
+    (b.todayStars || 0) > (a.todayStars || 0) ? b : a
+  );
+  const mostStarred = repos.reduce((a, b) => (b.stars > a.stars ? b : a));
+  const langs = new Set(repos.filter((r) => r.language).map((r) => r.language));
+  const totalStarsToday = repos.reduce((s, r) => s + (r.todayStars || 0), 0);
+
+  return `
+    <div class="highlights">
+      <div class="highlight-card">
+        <div class="highlight-label">Hottest Today</div>
+        <div class="highlight-value"><a href="${escapeHtml(hottest.url)}" target="_blank" rel="noopener">${escapeHtml(hottest.name)}</a></div>
+        <div class="highlight-sub">+${formatNum(hottest.todayStars)} stars</div>
+      </div>
+      <div class="highlight-card">
+        <div class="highlight-label">Most Starred</div>
+        <div class="highlight-value"><a href="${escapeHtml(mostStarred.url)}" target="_blank" rel="noopener">${escapeHtml(mostStarred.name)}</a></div>
+        <div class="highlight-sub">${formatNum(mostStarred.stars)} total stars</div>
+      </div>
+      <div class="highlight-card">
+        <div class="highlight-label">Languages Today</div>
+        <div class="highlight-value">${langs.size}</div>
+        <div class="highlight-sub">${[...langs].slice(0, 4).join(", ")}${langs.size > 4 ? "..." : ""}</div>
+      </div>
+      <div class="highlight-card">
+        <div class="highlight-label">Stars Gained Today</div>
+        <div class="highlight-value">${formatNum(totalStarsToday)}</div>
+        <div class="highlight-sub">across ${repos.length} repos</div>
+      </div>
+    </div>
+  `;
 }
 
 function renderFrequencyList(repos, maxCount) {
