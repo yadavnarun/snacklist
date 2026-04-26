@@ -389,6 +389,7 @@ async function renderArchive() {
   const archiveDate =
     dates.length > 0 ? dates[0] : appState.date;
 
+  const secondDate = dates.length > 1 ? dates[1] : archiveDate;
   app.innerHTML = `
     <div class="controls">
       <div class="date-nav">
@@ -401,6 +402,14 @@ async function renderArchive() {
         <button class="toggle-btn ${appState.period === "weekly" ? "active" : ""}" data-period="weekly">Weekly</button>
       </div>
       ${buildLanguageSelect(appState.language)}
+      <button class="toggle-btn" id="compare-toggle">Compare</button>
+    </div>
+    <div id="compare-bar" class="compare-bar" style="display:none">
+      <span style="font-size:13px;color:var(--text-secondary)">Comparing:</span>
+      <input type="date" id="compare-date-a" value="${archiveDate}" max="${new Date().toISOString().split("T")[0]}">
+      <span style="font-size:13px;color:var(--text-muted)">vs</span>
+      <input type="date" id="compare-date-b" value="${secondDate}" max="${new Date().toISOString().split("T")[0]}">
+      <button class="toggle-btn active" id="run-compare">Go</button>
     </div>
     <div id="archive-date-label" class="date-label">${formatDate(archiveDate)} <span style="font-weight:400;color:var(--text-muted);font-size:12px">${dates.length > 0 ? `(${dates.indexOf(archiveDate) >= 0 ? dates.length - dates.indexOf(archiveDate) : "?"} of ${dates.length} archived days)` : "(no archives yet)"}</span></div>
     <div id="repo-list" class="repo-list">
@@ -450,6 +459,54 @@ async function renderArchive() {
     );
     loadArchiveData(e.target.value);
   });
+
+  document.getElementById("compare-toggle").addEventListener("click", () => {
+    const bar = document.getElementById("compare-bar");
+    const visible = bar.style.display !== "none";
+    bar.style.display = visible ? "none" : "flex";
+    document.getElementById("compare-toggle").classList.toggle("active", !visible);
+    if (visible) {
+      document.getElementById("archive-date-label").style.display = "";
+      loadArchiveData(dateInput.value);
+    }
+  });
+
+  document.getElementById("run-compare").addEventListener("click", () => loadCompareData());
+
+  async function loadCompareData() {
+    const dateA = document.getElementById("compare-date-a").value;
+    const dateB = document.getElementById("compare-date-b").value;
+    const container = document.getElementById("repo-list");
+    const label = document.getElementById("archive-date-label");
+    label.style.display = "none";
+    container.innerHTML = `<div class="loading"><div class="spinner"></div> Comparing...</div>`;
+
+    const [dataA, dataB] = await Promise.all([
+      fetchJSON(`${API}/trending?period=${appState.period}&lang=${appState.language}&date=${dateA}`),
+      fetchJSON(`${API}/trending?period=${appState.period}&lang=${appState.language}&date=${dateB}`),
+    ]);
+
+    const reposA = dataA?.repos || [];
+    const reposB = dataB?.repos || [];
+    const namesA = new Set(reposA.map((r) => r.name));
+    const namesB = new Set(reposB.map((r) => r.name));
+    const onlyA = reposA.filter((r) => !namesB.has(r.name));
+    const onlyB = reposB.filter((r) => !namesA.has(r.name));
+    const shared = reposA.filter((r) => namesB.has(r.name));
+
+    container.innerHTML = `
+      <div class="compare-summary" style="font-size:13px;color:var(--text-muted);margin-bottom:16px">
+        <strong>${formatDate(dateA)}</strong> vs <strong>${formatDate(dateB)}</strong>
+        &middot; ${shared.length} shared &middot;
+        <span style="color:var(--green)">+${onlyA.length} only in ${dateA}</span> &middot;
+        <span style="color:var(--red)">+${onlyB.length} only in ${dateB}</span>
+      </div>
+      ${shared.length > 0 ? `<h4 style="font-size:14px;color:var(--text-secondary);margin:12px 0 8px">Shared (${shared.length})</h4>${shared.map(renderRepoCard).join("")}` : ""}
+      ${onlyA.length > 0 ? `<h4 style="font-size:14px;color:var(--green);margin:12px 0 8px">Only on ${formatDate(dateA)} (${onlyA.length})</h4>${onlyA.map(renderRepoCard).join("")}` : ""}
+      ${onlyB.length > 0 ? `<h4 style="font-size:14px;color:var(--red);margin:12px 0 8px">Only on ${formatDate(dateB)} (${onlyB.length})</h4>${onlyB.map(renderRepoCard).join("")}` : ""}
+      ${reposA.length === 0 && reposB.length === 0 ? '<div class="empty-state"><h3>No data for either date</h3></div>' : ""}
+    `;
+  }
 
   let touchStartX = 0;
   let touchStartY = 0;
@@ -557,7 +614,7 @@ async function renderAnalytics() {
           <input type="text" id="freq-search" placeholder="Search repos..." autocomplete="off">
         </div>
         <div id="freq-list">
-          ${renderFrequencyList(frequency?.repos || [], maxCount)}
+          ${renderFrequencyList(frequency?.repos || [], maxCount, appState.index?.availableDates)}
         </div>
       </div>
 
@@ -620,7 +677,8 @@ async function renderAnalytics() {
     const max = filtered[0]?.count || allFreqRepos[0]?.count || 1;
     document.getElementById("freq-list").innerHTML = renderFrequencyList(
       filtered.slice(0, 20),
-      max
+      max,
+      appState.index?.availableDates
     );
   });
 }
@@ -662,9 +720,25 @@ function buildHighlights(todayData) {
   `;
 }
 
-function renderFrequencyList(repos, maxCount) {
+function renderSparkline(dates, allDates) {
+  if (!dates?.length || !allDates?.length) return "";
+  const dateSet = new Set(dates);
+  const w = 80;
+  const h = 20;
+  const total = allDates.length;
+  if (total < 2) return "";
+  const step = w / (total - 1);
+  const points = allDates.map((d, i) => ({ x: i * step, y: dateSet.has(d) ? 4 : h - 2 }));
+  const path = points.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y}`).join(" ");
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="vertical-align:middle" aria-hidden="true">
+    <path d="${path}" fill="none" stroke="var(--green)" stroke-width="1.5" stroke-linejoin="round"/>
+  </svg>`;
+}
+
+function renderFrequencyList(repos, maxCount, allDates) {
   if (!repos.length)
     return `<p style="color:var(--text-muted)">No matches</p>`;
+  const sortedDates = allDates ? [...allDates].sort() : [];
   return repos
     .slice(0, 20)
     .map(
@@ -678,7 +752,8 @@ function renderFrequencyList(repos, maxCount) {
         <div class="freq-bar" style="width:${(r.count / maxCount) * 100}%"></div>
       </div>
       <div style="text-align:right;margin-left:12px;white-space:nowrap">
-        <span style="font-weight:600;color:var(--text-secondary)">${r.count}d</span>
+        ${renderSparkline(r.dates, sortedDates)}
+        <span style="font-weight:600;color:var(--text-secondary);margin-left:6px">${r.count}d</span>
         <div style="font-size:11px;color:var(--text-muted)">${r.firstSeen === r.lastSeen ? r.firstSeen : `${r.firstSeen} — ${r.lastSeen}`}</div>
       </div>
     </div>
@@ -821,6 +896,43 @@ function handleKeyboard(e) {
       route();
     }
   }
+
+  if (e.key === "?" || (e.key === "/" && e.shiftKey)) {
+    e.preventDefault();
+    toggleShortcutModal();
+  }
+
+  if (e.key === "Escape") {
+    const modal = document.getElementById("shortcut-modal");
+    if (modal) modal.remove();
+  }
+}
+
+function toggleShortcutModal() {
+  const existing = document.getElementById("shortcut-modal");
+  if (existing) { existing.remove(); return; }
+
+  const overlay = document.createElement("div");
+  overlay.id = "shortcut-modal";
+  overlay.className = "modal-overlay";
+  overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.remove(); });
+
+  overlay.innerHTML = `
+    <div class="modal-content">
+      <h3 style="margin-bottom:16px">Keyboard Shortcuts</h3>
+      <table class="shortcut-table">
+        <tr><td><kbd>/</kbd></td><td>Focus search</td></tr>
+        <tr><td><kbd>?</kbd></td><td>Toggle this help</td></tr>
+        <tr><td><kbd>d</kbd></td><td>Switch to daily</td></tr>
+        <tr><td><kbd>w</kbd></td><td>Switch to weekly</td></tr>
+        <tr><td><kbd>&larr;</kbd></td><td>Previous day (archive)</td></tr>
+        <tr><td><kbd>&rarr;</kbd></td><td>Next day (archive)</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>Close modal / blur search</td></tr>
+      </table>
+      <p style="margin-top:16px;font-size:12px;color:var(--text-muted)">Press <kbd>Esc</kbd> or click outside to close</p>
+    </div>
+  `;
+  document.body.appendChild(overlay);
 }
 
 init();

@@ -35,3 +35,6 @@
 - PWA: manifest.json, SVG icons, service worker (cache-first static, network-first API with offline fallback), installable
 - RSS feed: /api/feed endpoint returns RSS 2.0 XML with top 25 daily trending repos, XML escaping, autodiscovery link, 3 tests
 - Open Graph preview: static SVG OG image (1200x630), og:image + twitter:image meta tags, summary_large_image card
+- Archive date comparison: Compare button reveals two date pickers, shows shared/only-in-A/only-in-B repos side by side
+- Sparkline mini-charts on frequency hall of fame: SVG sparklines showing trending presence over time, dates array added to analytics pipeline
+- Keyboard shortcut help modal: ? key toggles modal listing all shortcuts, Esc/click-outside to dismiss, styled kbd elements

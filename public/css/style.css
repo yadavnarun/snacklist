@@ -281,6 +281,18 @@ select:focus, input[type="date"]:focus {
   box-shadow: 0 0 0 3px rgba(9,105,218,0.15);
 }
 
+.compare-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  margin-bottom: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  flex-wrap: wrap;
+}
+
 .freshness {
   margin-left: auto;
   display: flex;
@@ -597,6 +609,38 @@ select:focus, input[type="date"]:focus {
 }
 .bottom-nav-item.active { color: var(--accent); }
 .bottom-nav-item svg { stroke: currentColor; }
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+}
+.modal-content {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px 32px;
+  max-width: 400px;
+  width: 90%;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+}
+.shortcut-table { width: 100%; border-collapse: collapse; }
+.shortcut-table td { padding: 6px 0; font-size: 14px; color: var(--text-secondary); }
+.shortcut-table td:first-child { width: 60px; }
+kbd {
+  display: inline-block;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-family: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+}
 
 @media (max-width: 768px) {
   .stats-bar { grid-template-columns: repeat(2, 1fr); }

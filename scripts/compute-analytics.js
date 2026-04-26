@@ -34,8 +34,10 @@ export async function computeAnalytics() {
         description: repo.description,
         language: repo.language,
         maxStars: 0,
+        dates: [],
       };
       entry.count++;
+      entry.dates.push(date);
       entry.lastSeen = date > entry.lastSeen ? date : entry.lastSeen;
       entry.firstSeen = date < entry.firstSeen ? date : entry.firstSeen;
       entry.maxStars = Math.max(entry.maxStars, repo.todayStars || 0);
