@@ -19,6 +19,60 @@
   --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
 }
 
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface-hover: #1c2128;
+    --border: #30363d;
+    --text: #e6edf3;
+    --text-secondary: #8b949e;
+    --text-muted: #484f58;
+    --accent: #58a6ff;
+    --accent-light: #0d2240;
+    --green: #3fb950;
+    --green-bg: #0d2818;
+    --orange: #d29922;
+    --orange-bg: #2d1f00;
+    --red: #f85149;
+    --shadow: 0 1px 3px rgba(0,0,0,0.3);
+  }
+}
+[data-theme="dark"] {
+  --bg: #0d1117;
+  --surface: #161b22;
+  --surface-hover: #1c2128;
+  --border: #30363d;
+  --text: #e6edf3;
+  --text-secondary: #8b949e;
+  --text-muted: #484f58;
+  --accent: #58a6ff;
+  --accent-light: #0d2240;
+  --green: #3fb950;
+  --green-bg: #0d2818;
+  --orange: #d29922;
+  --orange-bg: #2d1f00;
+  --red: #f85149;
+  --shadow: 0 1px 3px rgba(0,0,0,0.3);
+}
+[data-theme="light"] {
+  --bg: #fafbfc;
+  --surface: #ffffff;
+  --surface-hover: #f6f8fa;
+  --border: #e1e4e8;
+  --text: #24292f;
+  --text-secondary: #57606a;
+  --text-muted: #8b949e;
+  --accent: #0969da;
+  --accent-light: #ddf4ff;
+  --green: #1a7f37;
+  --green-bg: #dafbe1;
+  --orange: #bf8700;
+  --orange-bg: #fff8c5;
+  --red: #cf222e;
+  --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+}
+
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   background: var(--bg);
@@ -55,6 +109,21 @@ a:hover { text-decoration: underline; }
   color: var(--text);
 }
 .logo:hover { text-decoration: none; }
+.theme-toggle {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  cursor: pointer;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 8px;
+  color: var(--text-secondary);
+}
+.theme-toggle:hover { background: var(--surface-hover); }
 .nav { display: flex; gap: 4px; }
 .nav-link {
   padding: 6px 14px;

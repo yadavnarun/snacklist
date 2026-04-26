@@ -1,3 +1,30 @@
+// Theme
+const savedTheme = localStorage.getItem("theme");
+if (savedTheme) {
+  document.documentElement.setAttribute("data-theme", savedTheme);
+}
+function initThemeToggle() {
+  const btn = document.getElementById("theme-toggle");
+  const update = () => {
+    const current = document.documentElement.getAttribute("data-theme");
+    const isDark =
+      current === "dark" ||
+      (!current && matchMedia("(prefers-color-scheme: dark)").matches);
+    btn.textContent = isDark ? "☀️" : "🌙";
+  };
+  update();
+  btn.addEventListener("click", () => {
+    const current = document.documentElement.getAttribute("data-theme");
+    const isDark =
+      current === "dark" ||
+      (!current && matchMedia("(prefers-color-scheme: dark)").matches);
+    const next = isDark ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    localStorage.setItem("theme", next);
+    update();
+  });
+}
+
 const API = "/api";
 let appState = {
   period: "daily",
@@ -468,6 +495,7 @@ function route() {
 }
 
 async function init() {
+  initThemeToggle();
   await loadIndex();
   window.addEventListener("hashchange", route);
   route();
