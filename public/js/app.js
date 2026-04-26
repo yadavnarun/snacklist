@@ -2,7 +2,14 @@
 const savedTheme = localStorage.getItem("theme");
 if (savedTheme) {
   document.documentElement.setAttribute("data-theme", savedTheme);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = savedTheme === "dark" ? "#0d1117" : "#0969da";
 }
+function updateThemeColor(isDark) {
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = isDark ? "#0d1117" : "#0969da";
+}
+
 function initThemeToggle() {
   const btn = document.getElementById("theme-toggle");
   const update = () => {
@@ -11,6 +18,7 @@ function initThemeToggle() {
       current === "dark" ||
       (!current && matchMedia("(prefers-color-scheme: dark)").matches);
     btn.textContent = isDark ? "☀️" : "🌙";
+    updateThemeColor(isDark);
   };
   update();
   btn.addEventListener("click", () => {
@@ -253,7 +261,7 @@ function renderRepoCard(repo) {
 
   return `
     <div class="repo-card">
-      <div class="repo-rank">#${repo.rank}</div>
+      <div class="repo-rank">#${repo.rank}${repo.rankChange ? `<span class="rank-change ${repo.rankChange > 0 ? "up" : "down"}" title="${repo.rankChange > 0 ? "+" : ""}${repo.rankChange} vs yesterday">${repo.rankChange > 0 ? "&#9650;" : "&#9660;"}${Math.abs(repo.rankChange)}</span>` : ""}</div>
       <div class="repo-info">
         <div class="repo-name"><a href="${escapeHtml(repo.url)}" target="_blank" rel="noopener">${escapeHtml(repo.name)}</a>${repo.isNew ? '<span class="new-badge">NEW</span>' : ""}</div>
         ${repo.description ? `<div class="repo-desc">${escapeHtml(repo.description)}</div>` : ""}
@@ -266,6 +274,7 @@ function renderRepoCard(repo) {
       </div>
       <div class="repo-stars-delta">
         ${repo.todayStars ? `&#9650; ${formatNum(repo.todayStars)}` : ""}
+        <a href="#/repo?name=${encodeURIComponent(repo.name)}" class="repo-history-link" title="View trending history">History</a>
       </div>
     </div>
   `;
@@ -409,11 +418,15 @@ async function loadTrendingData() {
     return;
   }
 
-  const prevNames = new Set((prevData?.repos || []).map((r) => r.name));
-  currentRepos = data.repos.map((r) => ({
-    ...r,
-    isNew: prevData?.repos?.length > 0 && !prevNames.has(r.name),
-  }));
+  const prevMap = new Map((prevData?.repos || []).map((r) => [r.name, r]));
+  currentRepos = data.repos.map((r) => {
+    const prev = prevMap.get(r.name);
+    return {
+      ...r,
+      isNew: prevData?.repos?.length > 0 && !prev,
+      rankChange: prev ? prev.rank - r.rank : 0,
+    };
+  });
 
   const periodLabel = appState.period === "daily" ? "today" : "this week";
   const newCount = currentRepos.filter((r) => r.isNew).length;
@@ -902,6 +915,49 @@ function renderLanguageChart(langTrends, colorMap) {
 
 // --- ROUTER ---
 
+async function renderRepoDetail(params) {
+  const app = document.getElementById("app");
+  const name = params.get("name");
+  if (!name) { app.innerHTML = `<div class="empty-state"><h3>No repo specified</h3></div>`; return; }
+
+  app.innerHTML = `<div class="loading"><div class="spinner"></div> Loading history for ${escapeHtml(name)}...</div>`;
+
+  const data = await fetchJSON(`${API}/search?q=${encodeURIComponent(name)}`);
+  const repo = data?.results?.find((r) => r.name === name);
+
+  const dates = appState.index?.availableDates || [];
+
+  app.innerHTML = `
+    <div style="margin-bottom:16px">
+      <a href="#/" style="color:var(--accent);font-size:13px">&larr; Back to trending</a>
+    </div>
+    <div class="repo-detail-header">
+      <h2><a href="https://github.com/${escapeHtml(name)}" target="_blank" rel="noopener">${escapeHtml(name)}</a></h2>
+      ${repo ? `
+        <p style="color:var(--text-secondary);margin:4px 0">${escapeHtml(repo.description || "")}</p>
+        <div class="repo-meta" style="margin:8px 0">
+          ${repo.language ? `<span>${escapeHtml(repo.language)}</span>` : ""}
+          <span>Trended <strong>${repo.count}</strong> day${repo.count !== 1 ? "s" : ""}</span>
+          <span>First seen: ${repo.firstSeen}</span>
+          <span>Last seen: ${repo.lastSeen}</span>
+        </div>
+        ${repo.dates?.length ? `
+          <div style="margin:16px 0">
+            <h3 style="font-size:14px;margin-bottom:8px">Trending Activity</h3>
+            ${renderSparkline(repo.dates, dates.length ? [...dates].sort() : repo.dates)}
+          </div>
+          <div style="margin:16px 0">
+            <h3 style="font-size:14px;margin-bottom:8px">Dates Trending (${repo.dates.length})</h3>
+            <div class="date-chips">
+              ${[...repo.dates].sort().reverse().map((d) => `<a href="#/archive?date=${d}" class="date-chip">${d}</a>`).join("")}
+            </div>
+          </div>
+        ` : ""}
+      ` : `<p style="color:var(--text-muted)">No trending history found for this repo.</p>`}
+    </div>
+  `;
+}
+
 function parseHash() {
   const hash = (location.hash || "#/").slice(1);
   const [path, qs] = hash.split("?");
@@ -934,7 +990,8 @@ function route() {
     else link.removeAttribute("aria-current");
   });
 
-  const render = { archive: renderArchive, analytics: renderAnalytics }[page] || renderTrending;
+  const renderMap = { archive: renderArchive, analytics: renderAnalytics, repo: () => renderRepoDetail(params) };
+  const render = renderMap[page] || renderTrending;
   render().catch((err) => showError("app", err.message || "Failed to load page. Please try again."));
 }
 

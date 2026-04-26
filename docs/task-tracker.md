@@ -6,4 +6,6 @@ Read ONLY this file before each iteration. Check done-tasks.md only if unsure wh
 ## TBD
 
 - Performance: lazy load archive data, virtual scroll for large lists
-- Repo detail page: click repo name to see full trending history across all dates
+- Analytics: weekly digest view (aggregate stats for each week)
+- Archive calendar heatmap view (GitHub-style contribution grid)
+- API: /api/repo/:name endpoint for direct repo history lookup

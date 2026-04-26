@@ -394,6 +394,15 @@ select:focus, input[type="date"]:focus {
   text-align: center;
   padding-top: 2px;
 }
+.rank-change {
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  margin-top: 2px;
+}
+.rank-change.up { color: var(--green); }
+.rank-change.down { color: var(--red); }
+
 .repo-info { flex: 1; min-width: 0; }
 .repo-name {
   font-size: 16px;
@@ -598,6 +607,37 @@ select:focus, input[type="date"]:focus {
   color: var(--text-muted);
   border-top: 1px solid var(--border);
 }
+.repo-history-link {
+  display: block;
+  font-size: 11px;
+  color: var(--accent);
+  text-decoration: none;
+  margin-top: 4px;
+}
+.repo-history-link:hover { text-decoration: underline; }
+
+.repo-detail-header { max-width: 800px; }
+
+.date-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.date-chip {
+  padding: 4px 10px;
+  font-size: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+.date-chip:hover {
+  background: var(--accent-light);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .footer-stats {
   margin-top: 6px;
   font-size: 12px;

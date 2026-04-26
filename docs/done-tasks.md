@@ -41,3 +41,6 @@
 - Export data: CSV/JSON download buttons on trending and archive pages, proper CSV escaping with Blob URLs
 - Analytics top newcomers: repos first seen in last 7 days section on analytics page, sorted by recency then frequency
 - Footer stats: dynamic stats line showing total repos, days archived, languages, oldest snapshot date
+- Repo detail page: #/repo?name= route with trending history, sparkline, clickable date chips linking to archive
+- Theme-color meta tag syncs with dark/light toggle and localStorage restore on load
+- Repo card rank change arrows: green up/red down indicator with delta vs previous day
