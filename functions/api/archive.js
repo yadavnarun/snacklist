@@ -1,3 +1,5 @@
+const MAX_DATE_RANGE_DAYS = 90;
+
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const from = url.searchParams.get("from");
@@ -12,11 +14,34 @@ export async function onRequestGet({ request, env }) {
     );
   }
 
-  const dates = getDateRange(from, to);
-  const results = [];
+  if (!isValidDate(from) || !isValidDate(to)) {
+    return Response.json(
+      { error: "Invalid date format. Use YYYY-MM-DD" },
+      { status: 400, headers: corsHeaders() }
+    );
+  }
 
+  if (!["daily", "weekly"].includes(period)) {
+    return Response.json(
+      { error: "Invalid period. Use 'daily' or 'weekly'" },
+      { status: 400, headers: corsHeaders() }
+    );
+  }
+
+  const dates = getDateRange(from, to);
+
+  if (dates.length > MAX_DATE_RANGE_DAYS) {
+    return Response.json(
+      { error: `Date range too large. Max ${MAX_DATE_RANGE_DAYS} days.` },
+      { status: 400, headers: corsHeaders() }
+    );
+  }
+
+  const sanitizedLang = lang.toLowerCase().replace(/[^a-z0-9\-+#.]/g, "");
+
+  const results = [];
   for (const date of dates) {
-    const key = `snapshots/${date}/${period}-${lang.toLowerCase()}.json`;
+    const key = `snapshots/${date}/${period}-${sanitizedLang}.json`;
     const object = await env.ARCHIVE_BUCKET.get(key);
     if (object) {
       const data = await object.json();
@@ -25,7 +50,7 @@ export async function onRequestGet({ request, env }) {
   }
 
   return Response.json(
-    { from, to, period, lang, count: results.length, snapshots: results },
+    { from, to, period, lang: sanitizedLang, count: results.length, snapshots: results },
     {
       headers: {
         ...corsHeaders(),
@@ -34,6 +59,10 @@ export async function onRequestGet({ request, env }) {
       },
     }
   );
+}
+
+function isValidDate(str) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(str) && !isNaN(new Date(str).getTime());
 }
 
 function getDateRange(from, to) {
