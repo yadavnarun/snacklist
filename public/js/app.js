@@ -438,6 +438,49 @@ async function loadTrendingData() {
   `;
 }
 
+function renderHeatmap(availableDates, selectedDate) {
+  const dateSet = new Set(availableDates);
+  const today = new Date();
+  const days = 90;
+  const cellSize = 12;
+  const gap = 2;
+  const step = cellSize + gap;
+  const weeks = Math.ceil(days / 7);
+  const w = weeks * step + 30;
+  const h = 7 * step + 20;
+
+  let cells = "";
+  const startDate = new Date(today);
+  startDate.setDate(startDate.getDate() - days + 1);
+  const startDay = startDate.getDay();
+
+  for (let i = 0; i < days; i++) {
+    const d = new Date(startDate);
+    d.setDate(d.getDate() + i);
+    const dateStr = d.toISOString().split("T")[0];
+    const dayOfWeek = (startDay + i) % 7;
+    const week = Math.floor((startDay + i) / 7);
+    const x = week * step;
+    const y = dayOfWeek * step;
+    const has = dateSet.has(dateStr);
+    const isSel = dateStr === selectedDate;
+    const fill = isSel ? "var(--accent)" : has ? "var(--green)" : "var(--border)";
+    cells += `<rect x="${x}" y="${y}" width="${cellSize}" height="${cellSize}" rx="2" fill="${fill}" data-date="${dateStr}" style="cursor:${has ? "pointer" : "default"}" title="${dateStr}${has ? " (archived)" : ""}"><title>${dateStr}${has ? " ✓" : ""}</title></rect>`;
+  }
+
+  const months = [];
+  for (let i = 0; i < days; i += 7) {
+    const d = new Date(startDate);
+    d.setDate(d.getDate() + i);
+    if (d.getDate() <= 7) {
+      const week = Math.floor((startDay + i) / 7);
+      months.push(`<text x="${week * step}" y="${7 * step + 12}" font-size="10" fill="var(--text-muted)">${d.toLocaleString("en", { month: "short" })}</text>`);
+    }
+  }
+
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" class="heatmap-svg" role="img" aria-label="Archive coverage heatmap">${cells}${months.join("")}</svg>`;
+}
+
 // --- ARCHIVE PAGE ---
 
 async function renderArchive() {
@@ -469,6 +512,7 @@ async function renderArchive() {
       <input type="date" id="compare-date-b" value="${secondDate}" max="${new Date().toISOString().split("T")[0]}">
       <button class="toggle-btn active" id="run-compare">Go</button>
     </div>
+    <div id="archive-heatmap" class="heatmap">${renderHeatmap(dates, archiveDate)}</div>
     <div id="archive-date-label" class="date-label">${formatDate(archiveDate)} <span style="font-weight:400;color:var(--text-muted);font-size:12px">${dates.length > 0 ? `(${dates.indexOf(archiveDate) >= 0 ? dates.length - dates.indexOf(archiveDate) : "?"} of ${dates.length} archived days)` : "(no archives yet)"}</span></div>
     <div id="repo-list" class="repo-list">
       <div class="loading"><div class="spinner"></div> Loading archive...</div>
@@ -500,6 +544,18 @@ async function renderArchive() {
 
   document.getElementById("prev-day").addEventListener("click", () => shiftDate(-1));
   document.getElementById("next-day").addEventListener("click", () => shiftDate(1));
+
+  document.getElementById("archive-heatmap")?.addEventListener("click", (e) => {
+    const rect = e.target.closest("rect[data-date]");
+    if (!rect) return;
+    const clickedDate = rect.dataset.date;
+    if (dates.includes(clickedDate)) {
+      dateInput.value = clickedDate;
+      document.getElementById("archive-date-label").textContent = formatDate(clickedDate);
+      document.getElementById("archive-heatmap").innerHTML = renderHeatmap(dates, clickedDate);
+      loadArchiveData(clickedDate);
+    }
+  });
 
   document.querySelectorAll(".toggle-btn[data-period]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -728,6 +784,11 @@ async function renderAnalytics() {
       </div>
 
       <div class="analytics-card full-width">
+        <h3>Weekly Digest</h3>
+        ${renderWeeklyDigest(frequency?.repos || [], appState.index?.availableDates || [])}
+      </div>
+
+      <div class="analytics-card full-width">
         <h3>Language Distribution (90d)</h3>
         <div id="lang-chart">
           ${renderLanguageChart(langTrends, { ...langTrends?.colors, ...buildLangColorMap(todayData, frequency) })}
@@ -786,6 +847,55 @@ function buildHighlights(todayData) {
       </div>
     </div>
   `;
+}
+
+function getISOWeek(dateStr) {
+  const d = new Date(dateStr + "T00:00:00");
+  d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7));
+  const yearStart = new Date(d.getFullYear(), 0, 4);
+  const weekNum = Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
+  return `${d.getFullYear()}-W${String(weekNum).padStart(2, "0")}`;
+}
+
+function renderWeeklyDigest(repos, availableDates) {
+  if (!repos.length || !availableDates.length) return `<p style="color:var(--text-muted);font-size:14px">Not enough data yet</p>`;
+
+  const weekMap = new Map();
+  for (const r of repos) {
+    if (!r.dates) continue;
+    for (const d of r.dates) {
+      const wk = getISOWeek(d);
+      if (!weekMap.has(wk)) weekMap.set(wk, { repos: new Set(), langs: new Set(), top: null, topCount: 0, dates: new Set() });
+      const w = weekMap.get(wk);
+      w.repos.add(r.name);
+      w.dates.add(d);
+      if (r.language) w.langs.add(r.language);
+    }
+  }
+
+  for (const r of repos) {
+    if (!r.dates) continue;
+    for (const d of r.dates) {
+      const wk = getISOWeek(d);
+      const w = weekMap.get(wk);
+      const countInWeek = r.dates.filter((dd) => getISOWeek(dd) === wk).length;
+      if (countInWeek > w.topCount) { w.topCount = countInWeek; w.top = r.name; }
+    }
+  }
+
+  const weeks = [...weekMap.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 12);
+
+  if (!weeks.length) return `<p style="color:var(--text-muted);font-size:14px">Not enough data yet</p>`;
+
+  return `<div class="weekly-digest">${weeks.map(([wk, w]) => `
+    <div class="digest-row">
+      <div class="digest-week">${wk}</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:13px"><strong>${w.repos.size}</strong> repos &middot; <strong>${w.langs.size}</strong> langs &middot; ${w.dates.size} day${w.dates.size !== 1 ? "s" : ""} archived</div>
+        ${w.top ? `<div style="font-size:12px;color:var(--text-muted)">Top: <a href="#/repo?name=${encodeURIComponent(w.top)}" style="color:var(--accent)">${escapeHtml(w.top)}</a></div>` : ""}
+      </div>
+    </div>
+  `).join("")}</div>`;
 }
 
 function renderNewcomers(repos) {
@@ -922,8 +1032,8 @@ async function renderRepoDetail(params) {
 
   app.innerHTML = `<div class="loading"><div class="spinner"></div> Loading history for ${escapeHtml(name)}...</div>`;
 
-  const data = await fetchJSON(`${API}/search?q=${encodeURIComponent(name)}`);
-  const repo = data?.results?.find((r) => r.name === name);
+  const data = await fetchJSON(`${API}/repo?name=${encodeURIComponent(name)}`);
+  const repo = data?.repo;
 
   const dates = appState.index?.availableDates || [];
 

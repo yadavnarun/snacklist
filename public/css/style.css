@@ -296,6 +296,16 @@ select:focus, input[type="date"]:focus {
 }
 .export-group .toggle-btn:not(:last-child) { border-right: 1px solid var(--border); }
 
+.heatmap {
+  margin: 8px 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.heatmap-svg rect:hover {
+  stroke: var(--text-secondary);
+  stroke-width: 1;
+}
+
 .compare-bar {
   display: flex;
   align-items: center;
@@ -607,6 +617,23 @@ select:focus, input[type="date"]:focus {
   color: var(--text-muted);
   border-top: 1px solid var(--border);
 }
+.weekly-digest { display: flex; flex-direction: column; gap: 8px; }
+.digest-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.digest-row:last-child { border-bottom: none; }
+.digest-week {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  min-width: 70px;
+  font-variant-numeric: tabular-nums;
+}
+
 .repo-history-link {
   display: block;
   font-size: 11px;

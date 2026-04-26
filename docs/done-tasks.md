@@ -44,3 +44,6 @@
 - Repo detail page: #/repo?name= route with trending history, sparkline, clickable date chips linking to archive
 - Theme-color meta tag syncs with dark/light toggle and localStorage restore on load
 - Repo card rank change arrows: green up/red down indicator with delta vs previous day
+- API /api/repo?name= endpoint for direct repo history lookup from frequency data, 5 tests, repo detail page uses it
+- Archive calendar heatmap: SVG 90-day grid showing archived dates (green), selected (blue), clickable to navigate
+- Analytics weekly digest: ISO week breakdown showing repos/langs/days per week with top repo links

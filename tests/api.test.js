@@ -6,6 +6,7 @@ import { onRequestGet as analytics } from "../functions/api/analytics.js";
 import { onRequestGet as meta } from "../functions/api/meta.js";
 import { onRequestGet as archive } from "../functions/api/archive.js";
 import { onRequestGet as feed } from "../functions/api/feed.js";
+import { onRequestGet as repo } from "../functions/api/repo.js";
 
 function makeRequest(url) {
   return { url };
@@ -365,5 +366,51 @@ describe("feed API", () => {
     assert.ok(body.includes("&amp;"));
     assert.ok(body.includes("&lt;script&gt;"));
     assert.ok(!body.includes("<script>"));
+  });
+});
+
+describe("repo API", () => {
+  it("returns 400 for missing name", async () => {
+    const res = await repo({
+      request: makeRequest("https://x.com/api/repo"),
+      env: makeEnv(),
+    });
+    assert.equal(res.status, 400);
+  });
+
+  it("returns 400 for name without slash", async () => {
+    const res = await repo({
+      request: makeRequest("https://x.com/api/repo?name=just-a-name"),
+      env: makeEnv(),
+    });
+    assert.equal(res.status, 400);
+  });
+
+  it("returns 404 when no analytics data exists", async () => {
+    const res = await repo({
+      request: makeRequest("https://x.com/api/repo?name=user/repo"),
+      env: makeEnv(),
+    });
+    assert.equal(res.status, 404);
+  });
+
+  it("returns 404 when repo not found in frequency", async () => {
+    const res = await repo({
+      request: makeRequest("https://x.com/api/repo?name=user/missing"),
+      env: makeEnv({ "analytics/frequency.json": { repos: [{ name: "user/other", count: 5 }] } }),
+    });
+    assert.equal(res.status, 404);
+  });
+
+  it("returns repo data when found", async () => {
+    const repoData = { name: "user/repo", count: 10, firstSeen: "2026-04-20", lastSeen: "2026-04-27" };
+    const res = await repo({
+      request: makeRequest("https://x.com/api/repo?name=user/repo"),
+      env: makeEnv({ "analytics/frequency.json": { repos: [repoData] } }),
+    });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.repo.name, "user/repo");
+    assert.equal(body.repo.count, 10);
   });
 });
