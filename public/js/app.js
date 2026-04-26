@@ -111,7 +111,7 @@ function renderRepoCard(repo) {
     .slice(0, 5)
     .map(
       (u) =>
-        `<img src="${escapeHtml(u.avatar)}&s=40" alt="${escapeHtml(u.username)}" title="${escapeHtml(u.username)}" loading="lazy">`
+        `<img src="${escapeHtml(u.avatar)}${u.avatar.includes('?') ? '&' : '?'}s=40" alt="${escapeHtml(u.username)}" title="${escapeHtml(u.username)}" loading="lazy">`
     )
     .join("");
 
