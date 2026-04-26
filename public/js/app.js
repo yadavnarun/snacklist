@@ -133,6 +133,9 @@ function formatDate(dateStr) {
 async function loadIndex() {
   appState.index = await fetchJSON(`${API}/meta`);
   appState.summary = await fetchJSON(`${API}/analytics?type=summary`);
+  if (appState.index?.availableDates?.length > 0) {
+    appState.date = appState.index.availableDates[0];
+  }
   updateStats();
 }
 
