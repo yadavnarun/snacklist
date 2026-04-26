@@ -74,7 +74,7 @@ async function runGlobalSearch(q) {
     .slice(0, 10)
     .map(
       (r) => `
-    <a href="https://github.com/${escapeHtml(r.name)}" target="_blank" rel="noopener" class="search-result-item" style="display:block;text-decoration:none;color:inherit">
+    <a href="https://github.com/${escapeHtml(r.name)}" target="_blank" rel="noopener" role="option" class="search-result-item" style="display:block;text-decoration:none;color:inherit">
       <div class="search-result-name">${escapeHtml(r.name)}</div>
       ${r.description ? `<div class="search-result-desc">${escapeHtml(r.description)}</div>` : ""}
       <div class="search-result-meta">
@@ -96,11 +96,22 @@ let appState = {
   summary: null,
 };
 
+const fetchCache = new Map();
+const CACHE_TTL = 5 * 60 * 1000;
+
 async function fetchJSON(url) {
+  const cached = fetchCache.get(url);
+  if (cached && Date.now() - cached.ts < CACHE_TTL) return cached.data;
   try {
     const res = await fetch(url);
     if (!res.ok) return null;
-    return res.json();
+    const data = await res.json();
+    fetchCache.set(url, { data, ts: Date.now() });
+    if (fetchCache.size > 100) {
+      const oldest = fetchCache.keys().next().value;
+      fetchCache.delete(oldest);
+    }
+    return data;
   } catch {
     return null;
   }
@@ -437,9 +448,17 @@ async function loadArchiveData(date) {
   const container = document.getElementById("repo-list");
   container.innerHTML = `<div class="loading"><div class="spinner"></div> Loading...</div>`;
 
-  const data = await fetchJSON(
-    `${API}/trending?period=${appState.period}&lang=${appState.language}&date=${date}`
-  );
+  const dates = appState.index?.availableDates || [];
+  const idx = dates.indexOf(date);
+  const prevDate = idx >= 0 && idx < dates.length - 1 ? dates[idx + 1] : null;
+
+  const fetches = [
+    fetchJSON(`${API}/trending?period=${appState.period}&lang=${appState.language}&date=${date}`),
+  ];
+  if (prevDate) {
+    fetches.push(fetchJSON(`${API}/trending?period=${appState.period}&lang=${appState.language}&date=${prevDate}`));
+  }
+  const [data, prevData] = await Promise.all(fetches);
 
   if (!data?.repos?.length) {
     container.innerHTML = `
@@ -451,11 +470,30 @@ async function loadArchiveData(date) {
     return;
   }
 
+  let diffHtml = "";
+  if (prevData?.repos?.length) {
+    const prevNames = new Set(prevData.repos.map((r) => r.name));
+    const currNames = new Set(data.repos.map((r) => r.name));
+    const entered = data.repos.filter((r) => !prevNames.has(r.name)).length;
+    const exited = prevData.repos.filter((r) => !currNames.has(r.name)).length;
+    if (entered > 0 || exited > 0) {
+      const parts = [];
+      if (entered > 0) parts.push(`<span style="color:var(--green)">+${entered} new</span>`);
+      if (exited > 0) parts.push(`<span style="color:var(--red)">-${exited} dropped</span>`);
+      diffHtml = ` &middot; ${parts.join(" ")} vs ${formatDate(prevDate)}`;
+    }
+  }
+
+  const prevNameSet = prevData?.repos?.length ? new Set(prevData.repos.map((r) => r.name)) : null;
+  const reposWithNew = prevNameSet
+    ? data.repos.map((r) => ({ ...r, isNew: !prevNameSet.has(r.name) }))
+    : data.repos;
+
   container.innerHTML = `
     <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px">
-      ${data.repos.length} repos &middot; Captured ${data.fetchedAt ? new Date(data.fetchedAt).toLocaleString() : date}
+      ${data.repos.length} repos &middot; Captured ${data.fetchedAt ? new Date(data.fetchedAt).toLocaleString() : date}${diffHtml}
     </p>
-    ${data.repos.map(renderRepoCard).join("")}
+    ${reposWithNew.map(renderRepoCard).join("")}
   `;
 }
 
@@ -542,7 +580,7 @@ async function renderAnalytics() {
       <div class="analytics-card full-width">
         <h3>Language Distribution (90d)</h3>
         <div id="lang-chart">
-          ${renderLanguageChart(langTrends)}
+          ${renderLanguageChart(langTrends, { ...langTrends?.colors, ...buildLangColorMap(todayData, frequency) })}
         </div>
       </div>
     </div>
@@ -624,7 +662,25 @@ function renderFrequencyList(repos, maxCount) {
     .join("");
 }
 
-function renderLanguageChart(langTrends) {
+function buildLangColorMap(...dataSources) {
+  const map = {};
+  for (const source of dataSources) {
+    const repos = source?.repos || [];
+    for (const r of repos) {
+      if (r.language && r.languageColor && !map[r.language]) {
+        map[r.language] = r.languageColor;
+      }
+    }
+  }
+  return map;
+}
+
+function langColor(lang, colorMap) {
+  const safe = sanitizeColor(colorMap[lang]);
+  return safe || `hsl(${[...lang].reduce((h, c) => h + c.charCodeAt(0), 0) % 360}, 55%, 55%)`;
+}
+
+function renderLanguageChart(langTrends, colorMap) {
   if (!langTrends?.trends)
     return `<p style="color:var(--text-muted)">No data</p>`;
 
@@ -633,24 +689,34 @@ function renderLanguageChart(langTrends) {
     langTotals[lang] = entries.reduce((sum, e) => sum + e.count, 0);
   }
 
-  const sorted = Object.entries(langTotals)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 20);
-  const max = sorted[0]?.[1] || 1;
+  const sorted = Object.entries(langTotals).sort((a, b) => b[1] - a[1]);
+  const top = sorted.slice(0, 12);
+  const otherCount = sorted.slice(12).reduce((s, [, c]) => s + c, 0);
+  if (otherCount > 0) top.push(["Other", otherCount]);
 
-  return sorted
-    .map(
-      ([lang, count]) => `
-    <div class="freq-row">
-      <div style="flex:1;min-width:0">
-        <span style="font-size:14px">${escapeHtml(lang)}</span>
-        <div class="freq-bar" style="width:${(count / max) * 100}%;background:var(--green)"></div>
-      </div>
-      <span style="font-weight:600;margin-left:12px;color:var(--text-secondary)">${count}</span>
-    </div>
-  `
-    )
-    .join("");
+  const total = top.reduce((s, [, c]) => s + c, 0) || 1;
+  const r = 80, cx = 100, cy = 100, strokeWidth = 28;
+  const circumference = 2 * Math.PI * r;
+  let offset = 0;
+
+  const segments = top.map(([lang, count]) => {
+    const pct = count / total;
+    const dashLen = pct * circumference;
+    const color = lang === "Other" ? "#888" : langColor(lang, colorMap);
+    const seg = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${escapeHtml(color)}" stroke-width="${strokeWidth}" stroke-dasharray="${dashLen} ${circumference - dashLen}" stroke-dashoffset="${-offset}" transform="rotate(-90 ${cx} ${cy})" />`;
+    offset += dashLen;
+    return seg;
+  });
+
+  const svg = `<svg viewBox="0 0 200 200" width="200" height="200" style="display:block;margin:0 auto">${segments.join("")}<text x="${cx}" y="${cy - 6}" text-anchor="middle" fill="var(--text-primary)" font-size="18" font-weight="700">${sorted.length}</text><text x="${cx}" y="${cy + 12}" text-anchor="middle" fill="var(--text-muted)" font-size="11">languages</text></svg>`;
+
+  const legend = top.map(([lang, count]) => {
+    const pct = ((count / total) * 100).toFixed(1);
+    const color = lang === "Other" ? "#888" : langColor(lang, colorMap);
+    return `<div style="display:flex;align-items:center;gap:8px;padding:4px 0"><span style="width:10px;height:10px;border-radius:50%;background:${escapeHtml(color)};flex-shrink:0"></span><span style="flex:1;font-size:13px">${escapeHtml(lang)}</span><span style="font-size:12px;color:var(--text-muted)">${pct}%</span><span style="font-size:13px;font-weight:600;min-width:30px;text-align:right">${count}</span></div>`;
+  }).join("");
+
+  return `<div style="display:flex;gap:32px;align-items:center;flex-wrap:wrap"><div>${svg}</div><div style="flex:1;min-width:180px">${legend}</div></div>`;
 }
 
 // --- ROUTER ---
@@ -662,6 +728,18 @@ function parseHash() {
   return { page: path.replace("/", "") || "trending", params };
 }
 
+function showError(container, message) {
+  const target = typeof container === "string" ? document.getElementById(container) : container;
+  if (!target) return;
+  target.innerHTML = `
+    <div class="empty-state" style="border:1px solid var(--red, #e53e3e);border-radius:8px;padding:24px;margin:16px 0">
+      <h3 style="color:var(--red, #e53e3e)">Something went wrong</h3>
+      <p>${escapeHtml(message)}</p>
+      <button onclick="route()" style="margin-top:12px;padding:6px 16px;border-radius:6px;border:1px solid var(--border);background:var(--bg-card);color:var(--text);cursor:pointer">Try again</button>
+    </div>
+  `;
+}
+
 function route() {
   const { page, params } = parseHash();
 
@@ -669,25 +747,25 @@ function route() {
   if (params.has("lang")) appState.language = params.get("lang");
 
   document.querySelectorAll(".nav-link").forEach((link) => {
-    link.classList.toggle("active", link.dataset.page === page);
+    const isActive = link.dataset.page === page;
+    link.classList.toggle("active", isActive);
+    if (isActive) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
   });
 
-  switch (page) {
-    case "archive":
-      renderArchive();
-      break;
-    case "analytics":
-      renderAnalytics();
-      break;
-    default:
-      renderTrending();
-  }
+  const render = { archive: renderArchive, analytics: renderAnalytics }[page] || renderTrending;
+  render().catch((err) => showError("app", err.message || "Failed to load page. Please try again."));
 }
 
 async function init() {
   initThemeToggle();
   initGlobalSearch();
-  await loadIndex();
+  try {
+    await loadIndex();
+  } catch {
+    showError("app", "Could not connect to the API. Please refresh the page.");
+    return;
+  }
   window.addEventListener("hashchange", route);
   document.addEventListener("keydown", handleKeyboard);
   route();

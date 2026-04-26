@@ -1,0 +1,31 @@
+# Completed Tasks
+
+- Scraper with cheerio, dynamic language discovery from trending page
+- R2 upload pipeline (S3-compatible client)
+- Analytics computation (frequency, streaks, language trends, summary)
+- Orchestrator script (scrape → upload → compute analytics)
+- GitHub Actions cron workflow (every 12h)
+- Pages Functions API: trending, archive, search, analytics, meta
+- CORS middleware with OPTIONS handling
+- Local dev seed endpoint (_seed.js, blocked in production)
+- SPA frontend with hash routing (trending, archive, analytics pages)
+- Theme toggle (light/dark) with localStorage persistence
+- Global search with debounce
+- Trending page: period toggle, language filter, inline search, sort dropdown, NEW badges
+- Archive page: date picker with prev/next snapping to available dates
+- Analytics page: highlights cards, frequency hall of fame with search, streaks
+- Keyboard shortcuts (/, d/w, arrow keys)
+- Security headers (_headers file)
+- CSS injection prevention (sanitizeColor)
+- Avatar URL fix (? vs & query param)
+- Scraper 429 retry with exponential backoff
+- Unit tests: parseRepos (16 tests), utilities (24 tests), API endpoints (26 tests)
+- Test script in package.json
+- SVG donut chart for language distribution (data-driven colors from scraped data)
+- Language colors stored in analytics pipeline (no hardcoded color map)
+- Archive API test coverage (7 tests)
+- Middleware security: reject non-GET methods (405), add X-Content-Type-Options/X-Frame-Options
+- Archive page diff summary (+N new, -N dropped vs previous date) with NEW badges
+- Error boundary UI: showError() with retry button, wraps route() and init() to catch render/API failures
+- Frontend API response caching: in-memory Map with 5min TTL, 100-entry cap, avoids re-fetching same URL on navigation
+- Accessibility: skip-link, ARIA labels on nav/search/stats, aria-live on main, aria-current on nav, sr-only class, role=search/listbox/option

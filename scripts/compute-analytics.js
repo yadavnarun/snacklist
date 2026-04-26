@@ -15,6 +15,7 @@ export async function computeAnalytics() {
 
   const repoAppearances = new Map();
   const languageDayCounts = new Map();
+  const languageColors = new Map();
   const dailyAllByDate = new Map();
 
   for (const date of recentDates) {
@@ -47,6 +48,9 @@ export async function computeAnalytics() {
         if (!languageDayCounts.has(langKey)) languageDayCounts.set(langKey, new Map());
         const dayCounts = languageDayCounts.get(langKey);
         dayCounts.set(date, (dayCounts.get(date) || 0) + 1);
+        if (repo.languageColor && !languageColors.has(langKey)) {
+          languageColors.set(langKey, repo.languageColor);
+        }
       }
     }
   }
@@ -71,6 +75,7 @@ export async function computeAnalytics() {
     computedAt: new Date().toISOString(),
     window: "90d",
     trends,
+    colors: Object.fromEntries(languageColors),
   };
 
   const allRepoNames = new Set();

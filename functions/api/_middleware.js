@@ -10,5 +10,13 @@ export async function onRequest({ request, next }) {
       },
     });
   }
-  return next();
+
+  if (request.method !== "GET" && !request.url.includes("/api/_seed")) {
+    return new Response("Method Not Allowed", { status: 405 });
+  }
+
+  const response = await next();
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  response.headers.set("X-Frame-Options", "DENY");
+  return response;
 }
