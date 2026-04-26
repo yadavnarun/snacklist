@@ -107,9 +107,15 @@ function escapeHtml(str) {
   return div.innerHTML;
 }
 
+function sanitizeColor(color) {
+  if (!color) return null;
+  return /^#[0-9a-fA-F]{3,8}$/.test(color) ? color : null;
+}
+
 function renderRepoCard(repo) {
-  const langDot = repo.languageColor
-    ? `<span class="lang-dot" style="background:${escapeHtml(repo.languageColor)}"></span>`
+  const safeColor = sanitizeColor(repo.languageColor);
+  const langDot = safeColor
+    ? `<span class="lang-dot" style="background:${safeColor}"></span>`
     : "";
   const avatars = (repo.builtBy || [])
     .slice(0, 5)
@@ -578,7 +584,29 @@ async function init() {
   initThemeToggle();
   await loadIndex();
   window.addEventListener("hashchange", route);
+  document.addEventListener("keydown", handleKeyboard);
   route();
+}
+
+function handleKeyboard(e) {
+  if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  const { page } = parseHash();
+
+  if (page === "archive") {
+    if (e.key === "ArrowLeft") {
+      document.getElementById("prev-day")?.click();
+    } else if (e.key === "ArrowRight") {
+      document.getElementById("next-day")?.click();
+    }
+  }
+
+  if (e.key === "d" || e.key === "w") {
+    const period = e.key === "d" ? "daily" : "weekly";
+    if (appState.period !== period) {
+      appState.period = period;
+      route();
+    }
+  }
 }
 
 init();

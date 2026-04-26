@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://snacklist.narun.in/sitemap.txt
