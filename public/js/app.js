@@ -1,0 +1,476 @@
+const API = "/api";
+let appState = {
+  period: "daily",
+  language: "all",
+  date: new Date().toISOString().split("T")[0],
+  index: null,
+  summary: null,
+};
+
+async function fetchJSON(url) {
+  const res = await fetch(url);
+  if (!res.ok) return null;
+  return res.json();
+}
+
+function timeAgo(dateStr) {
+  if (!dateStr) return "never";
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const hours = Math.floor(diff / 3600000);
+  const mins = Math.floor(diff / 60000);
+  if (mins < 60) return `${mins}m ago`;
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+}
+
+function formatNum(n) {
+  if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, "") + "k";
+  return String(n);
+}
+
+function formatDate(dateStr) {
+  return new Date(dateStr + "T00:00:00").toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+async function loadIndex() {
+  appState.index = await fetchJSON(`${API}/meta`);
+  appState.summary = await fetchJSON(`${API}/analytics?type=summary`);
+  updateStats();
+}
+
+function updateStats() {
+  const s = appState.summary;
+  document.getElementById("stat-repos").textContent = s
+    ? formatNum(s.totalReposTracked)
+    : "—";
+  document.getElementById("stat-days").textContent = s ? s.daysArchived : "—";
+  document.getElementById("stat-langs").textContent = s
+    ? s.languagesTracked
+    : "—";
+  document.getElementById("stat-updated").textContent = s
+    ? timeAgo(s.lastUpdated)
+    : "—";
+}
+
+function buildLanguageSelect(selected) {
+  const langs = appState.index?.languages || [];
+  let html = `<select id="lang-select"><option value="all">All Languages</option>`;
+  for (const lang of langs) {
+    const sel = lang === selected ? "selected" : "";
+    const display =
+      lang.charAt(0).toUpperCase() + lang.slice(1).replace(/-/g, " ");
+    html += `<option value="${lang}" ${sel}>${display}</option>`;
+  }
+  html += `</select>`;
+  return html;
+}
+
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function renderRepoCard(repo) {
+  const langDot = repo.languageColor
+    ? `<span class="lang-dot" style="background:${escapeHtml(repo.languageColor)}"></span>`
+    : "";
+  const avatars = (repo.builtBy || [])
+    .slice(0, 5)
+    .map(
+      (u) =>
+        `<img src="${escapeHtml(u.avatar)}&s=40" alt="${escapeHtml(u.username)}" title="${escapeHtml(u.username)}" loading="lazy">`
+    )
+    .join("");
+
+  return `
+    <div class="repo-card">
+      <div class="repo-rank">#${repo.rank}</div>
+      <div class="repo-info">
+        <div class="repo-name"><a href="${escapeHtml(repo.url)}" target="_blank" rel="noopener">${escapeHtml(repo.name)}</a></div>
+        ${repo.description ? `<div class="repo-desc">${escapeHtml(repo.description)}</div>` : ""}
+        <div class="repo-meta">
+          ${repo.language ? `<span>${langDot} ${escapeHtml(repo.language)}</span>` : ""}
+          <span>&#9733; ${formatNum(repo.stars)}</span>
+          <span>&#9741; ${formatNum(repo.forks)}</span>
+        </div>
+        ${avatars ? `<div class="repo-avatars">${avatars}</div>` : ""}
+      </div>
+      <div class="repo-stars-delta">
+        ${repo.todayStars ? `&#9650; ${formatNum(repo.todayStars)}` : ""}
+      </div>
+    </div>
+  `;
+}
+
+// --- TRENDING PAGE ---
+
+async function renderTrending() {
+  const app = document.getElementById("app");
+  const staleHours = appState.summary?.lastUpdated
+    ? (Date.now() - new Date(appState.summary.lastUpdated).getTime()) / 3600000
+    : 999;
+  const freshClass = staleHours > 13 ? "stale" : "";
+  const freshText = appState.summary?.lastUpdated
+    ? timeAgo(appState.summary.lastUpdated)
+    : "unknown";
+
+  app.innerHTML = `
+    <div class="controls">
+      <div class="toggle-group">
+        <button class="toggle-btn ${appState.period === "daily" ? "active" : ""}" data-period="daily">Daily</button>
+        <button class="toggle-btn ${appState.period === "weekly" ? "active" : ""}" data-period="weekly">Weekly</button>
+      </div>
+      ${buildLanguageSelect(appState.language)}
+      <div class="search-box">
+        <input type="text" id="search-input" placeholder="Filter repos..." autocomplete="off">
+      </div>
+      <div class="freshness">
+        <span class="freshness-dot ${freshClass}"></span>
+        Updated ${freshText}
+        <button class="refresh-btn" id="refresh-btn">Refresh</button>
+      </div>
+    </div>
+    <div id="repo-list" class="repo-list">
+      <div class="loading"><div class="spinner"></div> Loading trending repos...</div>
+    </div>
+  `;
+
+  setupTrendingListeners();
+  await loadTrendingData();
+}
+
+let currentRepos = [];
+
+function setupTrendingListeners() {
+  document.querySelectorAll(".toggle-btn[data-period]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      appState.period = btn.dataset.period;
+      renderTrending();
+    });
+  });
+  document.getElementById("lang-select")?.addEventListener("change", (e) => {
+    appState.language = e.target.value;
+    loadTrendingData();
+  });
+  document.getElementById("refresh-btn")?.addEventListener("click", () => {
+    loadTrendingData();
+  });
+  document.getElementById("search-input")?.addEventListener("input", (e) => {
+    filterRepos(e.target.value);
+  });
+}
+
+function filterRepos(query) {
+  const container = document.getElementById("repo-list");
+  if (!query.trim()) {
+    container.innerHTML = currentRepos.map(renderRepoCard).join("");
+    return;
+  }
+  const q = query.toLowerCase();
+  const filtered = currentRepos.filter(
+    (r) =>
+      r.name.toLowerCase().includes(q) ||
+      (r.description && r.description.toLowerCase().includes(q)) ||
+      (r.language && r.language.toLowerCase().includes(q))
+  );
+  if (filtered.length === 0) {
+    container.innerHTML = `<div class="empty-state"><h3>No matches for "${escapeHtml(query)}"</h3></div>`;
+    return;
+  }
+  container.innerHTML = filtered.map(renderRepoCard).join("");
+}
+
+async function loadTrendingData() {
+  const container = document.getElementById("repo-list");
+  container.innerHTML = `<div class="loading"><div class="spinner"></div> Loading...</div>`;
+
+  const data = await fetchJSON(
+    `${API}/trending?period=${appState.period}&lang=${appState.language}&date=${appState.date}`
+  );
+
+  if (!data?.repos?.length) {
+    currentRepos = [];
+    container.innerHTML = `
+      <div class="empty-state">
+        <h3>No trending data yet</h3>
+        <p>Data will appear after the first scrape runs. Check back soon.</p>
+      </div>
+    `;
+    return;
+  }
+
+  currentRepos = data.repos;
+  container.innerHTML = data.repos.map(renderRepoCard).join("");
+}
+
+// --- ARCHIVE PAGE ---
+
+async function renderArchive() {
+  const app = document.getElementById("app");
+  const dates = appState.index?.availableDates || [];
+  const archiveDate =
+    dates.length > 0 ? dates[0] : appState.date;
+
+  app.innerHTML = `
+    <div class="controls">
+      <div class="date-nav">
+        <button class="nav-btn" id="prev-day" title="Previous day">&#9664;</button>
+        <input type="date" id="archive-date" value="${archiveDate}" max="${new Date().toISOString().split("T")[0]}">
+        <button class="nav-btn" id="next-day" title="Next day">&#9654;</button>
+      </div>
+      <div class="toggle-group">
+        <button class="toggle-btn ${appState.period === "daily" ? "active" : ""}" data-period="daily">Daily</button>
+        <button class="toggle-btn ${appState.period === "weekly" ? "active" : ""}" data-period="weekly">Weekly</button>
+      </div>
+      ${buildLanguageSelect(appState.language)}
+    </div>
+    <div id="archive-date-label" class="date-label">${formatDate(archiveDate)}</div>
+    <div id="repo-list" class="repo-list">
+      <div class="loading"><div class="spinner"></div> Loading archive...</div>
+    </div>
+  `;
+
+  const dateInput = document.getElementById("archive-date");
+
+  function shiftDate(days) {
+    const d = new Date(dateInput.value + "T00:00:00");
+    d.setDate(d.getDate() + days);
+    const newDate = d.toISOString().split("T")[0];
+    dateInput.value = newDate;
+    document.getElementById("archive-date-label").textContent =
+      formatDate(newDate);
+    loadArchiveData(newDate);
+  }
+
+  document.getElementById("prev-day").addEventListener("click", () => shiftDate(-1));
+  document.getElementById("next-day").addEventListener("click", () => shiftDate(1));
+
+  document.querySelectorAll(".toggle-btn[data-period]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      appState.period = btn.dataset.period;
+      renderArchive();
+    });
+  });
+  document.getElementById("lang-select")?.addEventListener("change", (e) => {
+    appState.language = e.target.value;
+    loadArchiveData(dateInput.value);
+  });
+  dateInput.addEventListener("change", (e) => {
+    document.getElementById("archive-date-label").textContent = formatDate(
+      e.target.value
+    );
+    loadArchiveData(e.target.value);
+  });
+
+  await loadArchiveData(archiveDate);
+}
+
+async function loadArchiveData(date) {
+  const container = document.getElementById("repo-list");
+  container.innerHTML = `<div class="loading"><div class="spinner"></div> Loading...</div>`;
+
+  const data = await fetchJSON(
+    `${API}/trending?period=${appState.period}&lang=${appState.language}&date=${date}`
+  );
+
+  if (!data?.repos?.length) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <h3>No data for ${formatDate(date)}</h3>
+        <p>No snapshot was captured for this date. Try navigating to a different day.</p>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = `
+    <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px">
+      ${data.repos.length} repos &middot; Captured ${data.fetchedAt ? new Date(data.fetchedAt).toLocaleString() : date}
+    </p>
+    ${data.repos.map(renderRepoCard).join("")}
+  `;
+}
+
+// --- ANALYTICS PAGE ---
+
+async function renderAnalytics() {
+  const app = document.getElementById("app");
+  app.innerHTML = `<div class="loading"><div class="spinner"></div> Loading analytics...</div>`;
+
+  const [frequency, streaks, langTrends] = await Promise.all([
+    fetchJSON(`${API}/analytics?type=frequency`),
+    fetchJSON(`${API}/analytics?type=streaks`),
+    fetchJSON(`${API}/analytics?type=language-trends`),
+  ]);
+
+  if (!frequency && !streaks && !langTrends) {
+    app.innerHTML = `
+      <div class="empty-state">
+        <h3>No analytics yet</h3>
+        <p>Analytics will be computed after enough data is collected. Run the scraper first.</p>
+      </div>
+    `;
+    return;
+  }
+
+  const maxCount = frequency?.repos?.[0]?.count || 1;
+
+  app.innerHTML = `
+    <div class="analytics-grid">
+      <div class="analytics-card full-width">
+        <h3>Hall of Fame — Most Frequently Trending (90d)</h3>
+        <div class="search-box" style="margin-bottom:12px">
+          <input type="text" id="freq-search" placeholder="Search repos..." autocomplete="off">
+        </div>
+        <div id="freq-list">
+          ${renderFrequencyList(frequency?.repos || [], maxCount)}
+        </div>
+      </div>
+
+      <div class="analytics-card">
+        <h3>Current Streaks</h3>
+        ${
+          (streaks?.current || []).length
+            ? streaks.current
+                .slice(0, 15)
+                .map(
+                  (s) => `
+              <div class="streak-row">
+                <a href="https://github.com/${escapeHtml(s.name)}" target="_blank" rel="noopener">${escapeHtml(s.name)}</a>
+                <span class="streak-badge">${s.streak} days</span>
+              </div>
+            `
+                )
+                .join("")
+            : `<p style="color:var(--text-muted);font-size:14px">No active streaks yet</p>`
+        }
+      </div>
+
+      <div class="analytics-card">
+        <h3>All-Time Longest Streaks</h3>
+        ${
+          (streaks?.allTime || []).length
+            ? streaks.allTime
+                .slice(0, 15)
+                .map(
+                  (s) => `
+              <div class="streak-row">
+                <div>
+                  <a href="https://github.com/${escapeHtml(s.name)}" target="_blank" rel="noopener">${escapeHtml(s.name)}</a>
+                  <div style="font-size:11px;color:var(--text-muted)">${s.from} — ${s.to}</div>
+                </div>
+                <span class="streak-badge">${s.longestStreak} days</span>
+              </div>
+            `
+                )
+                .join("")
+            : `<p style="color:var(--text-muted);font-size:14px">Not enough data yet</p>`
+        }
+      </div>
+
+      <div class="analytics-card full-width">
+        <h3>Language Distribution (90d)</h3>
+        <div id="lang-chart">
+          ${renderLanguageChart(langTrends)}
+        </div>
+      </div>
+    </div>
+  `;
+
+  const allFreqRepos = frequency?.repos || [];
+  document.getElementById("freq-search")?.addEventListener("input", (e) => {
+    const q = e.target.value.toLowerCase();
+    const filtered = q
+      ? allFreqRepos.filter((r) => r.name.toLowerCase().includes(q))
+      : allFreqRepos;
+    const max = filtered[0]?.count || allFreqRepos[0]?.count || 1;
+    document.getElementById("freq-list").innerHTML = renderFrequencyList(
+      filtered.slice(0, 20),
+      max
+    );
+  });
+}
+
+function renderFrequencyList(repos, maxCount) {
+  if (!repos.length)
+    return `<p style="color:var(--text-muted)">No matches</p>`;
+  return repos
+    .slice(0, 20)
+    .map(
+      (r) => `
+    <div class="freq-row">
+      <div style="flex:1;min-width:0">
+        <a href="https://github.com/${escapeHtml(r.name)}" target="_blank" rel="noopener">${escapeHtml(r.name)}</a>
+        <div class="freq-bar" style="width:${(r.count / maxCount) * 100}%"></div>
+      </div>
+      <span style="font-weight:600;margin-left:12px;color:var(--text-secondary)">${r.count}d</span>
+    </div>
+  `
+    )
+    .join("");
+}
+
+function renderLanguageChart(langTrends) {
+  if (!langTrends?.trends)
+    return `<p style="color:var(--text-muted)">No data</p>`;
+
+  const langTotals = {};
+  for (const [lang, entries] of Object.entries(langTrends.trends)) {
+    langTotals[lang] = entries.reduce((sum, e) => sum + e.count, 0);
+  }
+
+  const sorted = Object.entries(langTotals)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 20);
+  const max = sorted[0]?.[1] || 1;
+
+  return sorted
+    .map(
+      ([lang, count]) => `
+    <div class="freq-row">
+      <div style="flex:1;min-width:0">
+        <span style="font-size:14px">${escapeHtml(lang)}</span>
+        <div class="freq-bar" style="width:${(count / max) * 100}%;background:var(--green)"></div>
+      </div>
+      <span style="font-weight:600;margin-left:12px;color:var(--text-secondary)">${count}</span>
+    </div>
+  `
+    )
+    .join("");
+}
+
+// --- ROUTER ---
+
+function route() {
+  const hash = location.hash || "#/";
+  const page = hash.replace("#/", "") || "trending";
+
+  document.querySelectorAll(".nav-link").forEach((link) => {
+    link.classList.toggle("active", link.dataset.page === page);
+  });
+
+  switch (page) {
+    case "archive":
+      renderArchive();
+      break;
+    case "analytics":
+      renderAnalytics();
+      break;
+    default:
+      renderTrending();
+  }
+}
+
+async function init() {
+  await loadIndex();
+  window.addEventListener("hashchange", route);
+  route();
+}
+
+init();

@@ -1,0 +1,7 @@
+name = "github-trending-archive"
+compatibility_date = "2024-12-01"
+pages_build_output_dir = "public"
+
+[[r2_buckets]]
+binding = "ARCHIVE_BUCKET"
+bucket_name = "github-trending-archive"
