@@ -663,6 +663,12 @@ function handleKeyboard(e) {
     }
   }
 
+  if (e.key === "/" && document.activeElement !== document.getElementById("global-search")) {
+    e.preventDefault();
+    document.getElementById("global-search")?.focus();
+    return;
+  }
+
   if (e.key === "d" || e.key === "w") {
     const period = e.key === "d" ? "daily" : "weekly";
     if (appState.period !== period) {
