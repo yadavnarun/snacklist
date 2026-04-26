@@ -26,6 +26,68 @@ function initThemeToggle() {
 }
 
 const API = "/api";
+
+// Global search
+let searchDebounce;
+function initGlobalSearch() {
+  const input = document.getElementById("global-search");
+  const results = document.getElementById("search-results");
+
+  input.addEventListener("input", () => {
+    clearTimeout(searchDebounce);
+    const q = input.value.trim();
+    if (q.length < 2) {
+      results.classList.remove("active");
+      return;
+    }
+    searchDebounce = setTimeout(() => runGlobalSearch(q), 300);
+  });
+
+  input.addEventListener("focus", () => {
+    if (input.value.trim().length >= 2) results.classList.add("active");
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".global-search")) results.classList.remove("active");
+  });
+
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      results.classList.remove("active");
+      input.blur();
+    }
+  });
+}
+
+async function runGlobalSearch(q) {
+  const results = document.getElementById("search-results");
+  results.innerHTML = '<div style="padding:12px;color:var(--text-muted);font-size:13px">Searching...</div>';
+  results.classList.add("active");
+
+  const data = await fetchJSON(`${API}/search?q=${encodeURIComponent(q)}`);
+  if (!data?.results?.length) {
+    results.innerHTML = '<div style="padding:12px;color:var(--text-muted);font-size:13px">No repos found</div>';
+    return;
+  }
+
+  results.innerHTML = data.results
+    .slice(0, 10)
+    .map(
+      (r) => `
+    <a href="https://github.com/${escapeHtml(r.name)}" target="_blank" rel="noopener" class="search-result-item" style="display:block;text-decoration:none;color:inherit">
+      <div class="search-result-name">${escapeHtml(r.name)}</div>
+      ${r.description ? `<div class="search-result-desc">${escapeHtml(r.description)}</div>` : ""}
+      <div class="search-result-meta">
+        Trended ${r.count} day${r.count !== 1 ? "s" : ""}
+        ${r.language ? ` &middot; ${escapeHtml(r.language)}` : ""}
+        &middot; Last seen ${r.lastSeen}
+      </div>
+    </a>
+  `
+    )
+    .join("") +
+    (data.total > 10 ? `<div style="padding:8px 14px;font-size:12px;color:var(--text-muted);text-align:center">${data.total - 10} more results</div>` : "");
+}
 let appState = {
   period: "daily",
   language: "all",
@@ -582,6 +644,7 @@ function route() {
 
 async function init() {
   initThemeToggle();
+  initGlobalSearch();
   await loadIndex();
   window.addEventListener("hashchange", route);
   document.addEventListener("keydown", handleKeyboard);

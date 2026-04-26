@@ -109,6 +109,55 @@ a:hover { text-decoration: underline; }
   color: var(--text);
 }
 .logo:hover { text-decoration: none; }
+.global-search {
+  position: relative;
+  margin-left: 8px;
+}
+.global-search input {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 13px;
+  background: var(--surface-hover);
+  color: var(--text);
+  width: 200px;
+  transition: width 0.2s, border-color 0.15s;
+}
+.global-search input:focus {
+  width: 280px;
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(9,105,218,0.15);
+  background: var(--surface);
+}
+.search-results {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  max-height: 400px;
+  overflow-y: auto;
+  z-index: 200;
+  min-width: 320px;
+}
+.search-results.active { display: block; }
+.search-result-item {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  transition: background 0.1s;
+}
+.search-result-item:last-child { border-bottom: none; }
+.search-result-item:hover { background: var(--surface-hover); }
+.search-result-name { font-size: 14px; font-weight: 600; color: var(--accent); }
+.search-result-meta { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+.search-result-desc { font-size: 12px; color: var(--text-secondary); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .theme-toggle {
   width: 32px;
   height: 32px;
@@ -501,8 +550,11 @@ select:focus, input[type="date"]:focus {
   .freshness { margin-left: 0; justify-content: center; }
   .repo-card { flex-direction: column; }
   .repo-rank { min-width: auto; }
-  .nav { gap: 0; }
+  .nav { gap: 0; flex-wrap: wrap; }
   .nav-link { padding: 6px 10px; font-size: 13px; }
+  .global-search input { width: 140px; }
+  .global-search input:focus { width: 200px; }
+  .search-results { min-width: 260px; right: 0; left: auto; }
 }
 @media (max-width: 480px) {
   .stats-bar { grid-template-columns: 1fr 1fr; gap: 8px; }
