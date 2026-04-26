@@ -35,9 +35,13 @@ let appState = {
 };
 
 async function fetchJSON(url) {
-  const res = await fetch(url);
-  if (!res.ok) return null;
-  return res.json();
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    return res.json();
+  } catch {
+    return null;
+  }
 }
 
 function timeAgo(dateStr) {
@@ -501,9 +505,18 @@ function renderLanguageChart(langTrends) {
 
 // --- ROUTER ---
 
+function parseHash() {
+  const hash = (location.hash || "#/").slice(1);
+  const [path, qs] = hash.split("?");
+  const params = new URLSearchParams(qs || "");
+  return { page: path.replace("/", "") || "trending", params };
+}
+
 function route() {
-  const hash = location.hash || "#/";
-  const page = hash.replace("#/", "") || "trending";
+  const { page, params } = parseHash();
+
+  if (params.has("period")) appState.period = params.get("period");
+  if (params.has("lang")) appState.language = params.get("lang");
 
   document.querySelectorAll(".nav-link").forEach((link) => {
     link.classList.toggle("active", link.dataset.page === page);
