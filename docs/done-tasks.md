@@ -55,3 +55,6 @@
 - 404 page: unknown hash routes show friendly 404 with page name and link back to trending, instead of silently falling through
 - Lazy load avatars: IntersectionObserver + MutationObserver auto-loads avatar images when repo cards scroll into view (200px margin), placeholder background until loaded
 - Collapsible What's Hot: click title arrow to toggle, state persisted in localStorage, ARIA expanded attribute, keyboard accessible
+- Language trend sparklines: mini SVG line charts next to each language in the distribution legend, colored to match the donut segment
+- Back to top button: floating circular button appears after 400px scroll, smooth scrolls to top, repositioned above bottom nav on mobile, rAF-throttled scroll listener
+- Print stylesheet: hides nav/search/buttons/avatars, clean borders, avoid page breaks inside cards, shows external URLs after links

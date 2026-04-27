@@ -1102,6 +1102,17 @@ function langColor(lang, colorMap) {
   return safe || `hsl(${[...lang].reduce((h, c) => h + c.charCodeAt(0), 0) % 360}, 55%, 55%)`;
 }
 
+function renderLangSparkline(entries, color) {
+  if (!entries || entries.length < 2) return "";
+  const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
+  const values = sorted.map((e) => e.count);
+  const max = Math.max(...values) || 1;
+  const w = 60, h = 20;
+  const step = w / (values.length - 1);
+  const points = values.map((v, i) => `${(i * step).toFixed(1)},${(h - (v / max) * h).toFixed(1)}`).join(" ");
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" class="lang-sparkline"><polyline points="${points}" fill="none" stroke="${escapeHtml(color)}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+
 function renderLanguageChart(langTrends, colorMap) {
   if (!langTrends?.trends)
     return `<p style="color:var(--text-muted)">No data</p>`;
@@ -1135,7 +1146,8 @@ function renderLanguageChart(langTrends, colorMap) {
   const legend = top.map(([lang, count]) => {
     const pct = ((count / total) * 100).toFixed(1);
     const color = lang === "Other" ? "#888" : langColor(lang, colorMap);
-    return `<div style="display:flex;align-items:center;gap:8px;padding:4px 0"><span style="width:10px;height:10px;border-radius:50%;background:${escapeHtml(color)};flex-shrink:0"></span><span style="flex:1;font-size:13px">${escapeHtml(lang)}</span><span style="font-size:12px;color:var(--text-muted)">${pct}%</span><span style="font-size:13px;font-weight:600;min-width:30px;text-align:right">${count}</span></div>`;
+    const spark = renderLangSparkline(langTrends.trends[lang] || [], color);
+    return `<div style="display:flex;align-items:center;gap:8px;padding:4px 0"><span style="width:10px;height:10px;border-radius:50%;background:${escapeHtml(color)};flex-shrink:0"></span><span style="flex:1;font-size:13px">${escapeHtml(lang)}</span>${spark}<span style="font-size:12px;color:var(--text-muted)">${pct}%</span><span style="font-size:13px;font-weight:600;min-width:30px;text-align:right">${count}</span></div>`;
   }).join("");
 
   return `<div style="display:flex;gap:32px;align-items:center;flex-wrap:wrap"><div>${svg}</div><div style="flex:1;min-width:180px">${legend}</div></div>`;
@@ -1277,6 +1289,24 @@ const lazyMutationObserver = new MutationObserver((mutations) => {
   }
 });
 
+function initBackToTop() {
+  const btn = document.getElementById("back-to-top");
+  if (!btn) return;
+  let ticking = false;
+  window.addEventListener("scroll", () => {
+    if (!ticking) {
+      requestAnimationFrame(() => {
+        btn.classList.toggle("visible", window.scrollY > 400);
+        ticking = false;
+      });
+      ticking = true;
+    }
+  });
+  btn.addEventListener("click", () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+}
+
 async function init() {
   initThemeToggle();
   initGlobalSearch();
@@ -1289,6 +1319,7 @@ async function init() {
   }
   window.addEventListener("hashchange", route);
   document.addEventListener("keydown", handleKeyboard);
+  initBackToTop();
   route();
 }
 

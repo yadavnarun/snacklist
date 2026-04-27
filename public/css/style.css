@@ -743,6 +743,11 @@ select:focus, input[type="date"]:focus {
   color: var(--text-muted);
 }
 
+.lang-sparkline {
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
 .repo-history-link {
   display: block;
   font-size: 11px;
@@ -779,6 +784,30 @@ select:focus, input[type="date"]:focus {
   font-size: 12px;
   opacity: 0.7;
 }
+
+.back-to-top {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, background 0.15s;
+  z-index: 90;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+}
+.back-to-top.visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.back-to-top:hover { background: var(--surface-hover, var(--border)); }
 
 .bottom-nav {
   display: none;
@@ -859,4 +888,27 @@ kbd {
   .header-inner { padding: 0 12px; }
   .main { padding: 0 12px 80px; }
   .bottom-nav { display: flex; }
+  .back-to-top { bottom: 72px; right: 16px; }
+}
+
+@media print {
+  body { background: #fff; color: #000; }
+  .header, .bottom-nav, .back-to-top, .skip-link,
+  .search-box, #global-search, #search-results,
+  .refresh-btn, .export-group, .share-btn,
+  .compare-bar, #compare-toggle, .modal-overlay,
+  .load-more-btn, .heatmap { display: none !important; }
+  .main { padding: 0; margin: 0 auto; max-width: 100%; }
+  .controls { flex-wrap: wrap; gap: 8px; border: none; padding: 0; margin-bottom: 12px; }
+  .repo-card { break-inside: avoid; border: 1px solid #ccc; margin-bottom: 6px; padding: 10px; }
+  .repo-card:hover { border-color: #ccc; }
+  .repo-avatars { display: none; }
+  .analytics-grid { display: block; }
+  .analytics-card { break-inside: avoid; border: 1px solid #ccc; margin-bottom: 12px; }
+  .highlights { grid-template-columns: repeat(2, 1fr); }
+  a { color: #000; text-decoration: underline; }
+  a::after { content: " (" attr(href) ")"; font-size: 10px; color: #666; }
+  a[href^="#"]::after, a[href^="javascript"]::after, .repo-name a::after { content: ""; }
+  .repo-name a { text-decoration: none; }
+  .footer { border-top: 1px solid #ccc; padding-top: 8px; font-size: 11px; }
 }

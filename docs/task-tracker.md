@@ -5,6 +5,7 @@ Read ONLY this file before each iteration. Check done-tasks.md only if unsure wh
 
 ## TBD
 
-- Analytics: language trend sparklines (mini line charts per language over time)
 - Scraper health dashboard: show last scrape time, success/failure count, languages scraped
+- Repo card: click anywhere on card (not just link) to expand inline details
+- Keyboard nav: j/k to move between repo cards with visual focus indicator
 
