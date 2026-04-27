@@ -73,13 +73,21 @@ async function runGlobalSearch(q) {
   results.innerHTML = '<div style="padding:12px;color:var(--text-muted);font-size:13px">Searching...</div>';
   results.classList.add("active");
 
+  const t0 = performance.now();
   const data = await fetchJSON(`${API}/search?q=${encodeURIComponent(q)}`);
+  const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
+
   if (!data?.results?.length) {
-    results.innerHTML = '<div style="padding:12px;color:var(--text-muted);font-size:13px">No repos found</div>';
+    results.innerHTML = `<div style="padding:12px;color:var(--text-muted);font-size:13px">No repos found <span style="float:right;font-size:11px">${elapsed}s</span></div>`;
     return;
   }
 
-  results.innerHTML = data.results
+  const total = data.total || data.results.length;
+  const shown = Math.min(data.results.length, 10);
+
+  results.innerHTML =
+    `<div class="search-stats">${total} result${total !== 1 ? "s" : ""} in ${elapsed}s</div>` +
+    data.results
     .slice(0, 10)
     .map(
       (r) => `
@@ -95,7 +103,7 @@ async function runGlobalSearch(q) {
   `
     )
     .join("") +
-    (data.total > 10 ? `<div style="padding:8px 14px;font-size:12px;color:var(--text-muted);text-align:center">${data.total - 10} more results</div>` : "");
+    (total > shown ? `<div style="padding:8px 14px;font-size:12px;color:var(--text-muted);text-align:center">${total - shown} more results</div>` : "");
 }
 let appState = {
   period: "daily",
@@ -363,7 +371,16 @@ function toggleBookmark(name) {
   const idx = bm.indexOf(name);
   if (idx >= 0) bm.splice(idx, 1); else bm.push(name);
   localStorage.setItem("bookmarks", JSON.stringify(bm));
+  updateBookmarkBadge();
   return idx < 0;
+}
+
+function updateBookmarkBadge() {
+  const badge = document.getElementById("bookmarks-badge");
+  if (!badge) return;
+  const count = getBookmarks().length;
+  badge.textContent = count > 0 ? count : "";
+  badge.style.display = count > 0 ? "" : "none";
 }
 
 function isBookmarked(name) {
@@ -1728,6 +1745,70 @@ async function renderRepoDetail(params) {
   `;
 }
 
+async function renderBookmarks() {
+  const app = document.getElementById("app");
+  const bookmarks = getBookmarks();
+
+  if (!bookmarks.length) {
+    app.innerHTML = `
+      <div class="empty-state">
+        <h3>No bookmarks yet</h3>
+        <p>Watch repos by expanding a card and clicking the Watch button, or press <kbd>b</kbd> on a focused card.</p>
+        <a href="#/" class="toggle-btn active" style="display:inline-block;margin-top:12px;text-decoration:none">Browse Trending</a>
+      </div>
+    `;
+    return;
+  }
+
+  app.innerHTML = `<div class="loading"><div class="spinner"></div> Loading bookmarks...</div>`;
+
+  const [freqData, todayData] = await Promise.all([
+    fetchJSON(`${API}/analytics?type=frequency`),
+    fetchJSON(`${API}/trending?period=daily&lang=all`),
+  ]);
+
+  const freqMap = new Map((freqData?.repos || []).map((r) => [r.name, r]));
+  const trendingSet = new Set((todayData?.repos || []).map((r) => r.name));
+
+  const rows = bookmarks.map((name) => {
+    const freq = freqMap.get(name);
+    return {
+      name,
+      language: freq?.language || "",
+      count: freq?.count || 0,
+      lastSeen: freq?.lastSeen || "—",
+      firstSeen: freq?.firstSeen || "—",
+      isTrending: trendingSet.has(name),
+    };
+  }).sort((a, b) => b.isTrending - a.isTrending || b.count - a.count);
+
+  const trendingCount = rows.filter((r) => r.isTrending).length;
+
+  app.innerHTML = `
+    <h2 style="font-size:18px;margin-bottom:8px">Bookmarks</h2>
+    <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px">
+      ${bookmarks.length} watched repo${bookmarks.length !== 1 ? "s" : ""}${trendingCount > 0 ? ` &middot; <span style="color:var(--green)">${trendingCount} trending now</span>` : ""}
+    </p>
+    <div class="bookmarks-list">
+      ${rows.map((r) => `
+        <div class="bookmark-row">
+          <div style="flex:1;min-width:0">
+            <div>
+              <a href="#/repo?name=${encodeURIComponent(r.name)}">${escapeHtml(r.name)}</a>
+              ${r.isTrending ? '<span class="new-badge">TRENDING</span>' : ""}
+              ${r.language ? `<span class="freq-lang">${escapeHtml(r.language)}</span>` : ""}
+            </div>
+            <div style="font-size:12px;color:var(--text-muted)">
+              ${r.count > 0 ? `Trended ${r.count} day${r.count !== 1 ? "s" : ""} &middot; ` : ""}Last seen ${r.lastSeen}${r.firstSeen !== "—" && r.firstSeen !== r.lastSeen ? ` &middot; First seen ${r.firstSeen}` : ""}
+            </div>
+          </div>
+          <button class="bookmark-btn" data-repo="${escapeHtml(r.name)}">★ Unwatch</button>
+        </div>
+      `).join("")}
+    </div>
+  `;
+}
+
 async function renderNotFound() {
   const app = document.getElementById("app");
   const { page } = parseHash();
@@ -1792,8 +1873,8 @@ function route() {
   });
 
   const app = document.getElementById("app");
-  const knownPages = { "": true, trending: true, archive: true, analytics: true, repo: true };
-  const renderMap = { archive: renderArchive, analytics: renderAnalytics, repo: () => renderRepoDetail(params) };
+  const knownPages = { "": true, trending: true, archive: true, analytics: true, repo: true, bookmarks: true };
+  const renderMap = { archive: renderArchive, analytics: renderAnalytics, repo: () => renderRepoDetail(params), bookmarks: renderBookmarks };
   const render = knownPages[page] ? (renderMap[page] || renderTrending) : renderNotFound;
 
   app.classList.add("page-transition");
@@ -1913,6 +1994,7 @@ async function init() {
   initThemeToggle();
   initGlobalSearch();
   initCardExpand();
+  updateBookmarkBadge();
   lazyMutationObserver.observe(document.getElementById("app"), { childList: true, subtree: true });
   try {
     await loadIndex();

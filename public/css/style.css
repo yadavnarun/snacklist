@@ -1014,7 +1014,42 @@ select:focus, input[type="date"]:focus {
   border-color: var(--text-muted);
 }
 
+.nav-badge {
+  display: inline-block;
+  min-width: 16px;
+  height: 16px;
+  line-height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  text-align: center;
+  background: var(--accent);
+  color: #fff;
+  vertical-align: middle;
+  margin-left: 2px;
+}
+
+.search-stats {
+  padding: 6px 14px;
+  font-size: 11px;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+}
+
 .scroll-sentinel { height: 1px; }
+
+.bookmarks-list { display: flex; flex-direction: column; gap: 2px; }
+.bookmark-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
 
 .lang-chip {
   cursor: pointer;

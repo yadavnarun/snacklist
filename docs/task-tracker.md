@@ -5,6 +5,5 @@ Read ONLY this file before each iteration. Check done-tasks.md only if unsure wh
 
 ## TBD
 
-- Bookmarks page: dedicated #/bookmarks route showing all watched repos with last-seen date and trending status
-- Search results page count: show total results and time taken in search output
-
+- Repo detail: show bookmark button on detail page, consistent with card behavior
+- Analytics export: download frequency/streaks data as CSV from analytics page

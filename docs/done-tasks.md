@@ -82,3 +82,6 @@
 - Responsive archive heatmap: SVG scales to fit container width with max-width:100% and height:auto, no more horizontal overflow on mobile
 - Keyboard bookmark shortcut: b key toggles watch/unwatch on focused repo card, updates badge and button text live, added to help modal
 - Infinite scroll: IntersectionObserver sentinel replaces "Show more" button, auto-loads next page when scrolling near bottom (200px margin), works for both card and table views
+- Bookmarks page: #/bookmarks route showing all watched repos with trending status badge, last-seen/first-seen dates, trend count, unwatch button; empty state with guidance
+- Search results stats: total count and elapsed time shown at top of search dropdown, timing also shown on empty results
+- Bookmarks nav link: desktop and mobile nav links to #/bookmarks with count badge pill, updates on bookmark toggle, bookmark icon in bottom nav
