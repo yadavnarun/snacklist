@@ -565,10 +565,10 @@ function setupTrendingListeners() {
   document.querySelector("#app .share-btn")?.addEventListener("click", (e) => shareCurrentView(e.target));
 }
 
-function buildSortSelect() {
-  const saved = localStorage.getItem("trending-sort") || "rank";
+function buildSortSelect(id = "sort-select", storageKey = "trending-sort") {
+  const saved = localStorage.getItem(storageKey) || "rank";
   const opts = [["rank", "Rank"], ["stars", "Total Stars"], ["delta", "Stars Today"], ["name", "Name"]];
-  return `<select id="sort-select">${opts.map(([v, l]) => `<option value="${v}"${v === saved ? " selected" : ""}>${l}</option>`).join("")}</select>`;
+  return `<select id="${id}">${opts.map(([v, l]) => `<option value="${v}"${v === saved ? " selected" : ""}>${l}</option>`).join("")}</select>`;
 }
 
 function sortRepos(sortBy) {
@@ -1012,6 +1012,7 @@ async function renderArchive() {
         <button class="toggle-btn ${appState.period === "weekly" ? "active" : ""}" data-period="weekly">Weekly</button>
       </div>
       ${buildLanguageSelect(appState.language)}
+      ${buildSortSelect("archive-sort-select", "archive-sort")}
       ${buildExportMenu("export-archive")}
       ${buildViewToggle()}
       ${buildShareButton()}
@@ -1091,6 +1092,10 @@ async function renderArchive() {
     appState.language = e.target.value;
     syncHash({ date: dateInput.value });
     loadArchiveData(dateInput.value);
+  });
+  document.getElementById("archive-sort-select")?.addEventListener("change", (e) => {
+    localStorage.setItem("archive-sort", e.target.value);
+    sortArchiveRepos(e.target.value);
   });
   document.getElementById("export-archive-csv")?.addEventListener("click", () => exportRepos(currentArchiveRepos, "csv", "archive"));
   document.getElementById("export-archive-json")?.addEventListener("click", () => exportRepos(currentArchiveRepos, "json", "archive"));
@@ -1309,7 +1314,21 @@ async function loadArchiveData(date) {
     </p>
     <div id="archive-cards"></div>
   `;
-  renderPagedList(reposWithNew, document.getElementById("archive-cards"));
+  const archiveSavedSort = localStorage.getItem("archive-sort") || "rank";
+  if (archiveSavedSort !== "rank") sortArchiveRepos(archiveSavedSort);
+  else renderPagedList(reposWithNew, document.getElementById("archive-cards"));
+}
+
+function sortArchiveRepos(sortBy) {
+  const sorted = [...currentArchiveRepos];
+  switch (sortBy) {
+    case "stars": sorted.sort((a, b) => b.stars - a.stars); break;
+    case "delta": sorted.sort((a, b) => (b.todayStars || 0) - (a.todayStars || 0)); break;
+    case "name": sorted.sort((a, b) => a.name.localeCompare(b.name)); break;
+    default: sorted.sort((a, b) => a.rank - b.rank);
+  }
+  const container = document.getElementById("archive-cards") || document.getElementById("repo-list");
+  renderPagedList(sorted, container);
 }
 
 // --- ANALYTICS PAGE ---
@@ -1961,7 +1980,7 @@ async function renderRepoDetail(params) {
       ${repo ? `
         <p style="color:var(--text-secondary);margin:4px 0">${escapeHtml(repo.description || "")}</p>
         <div class="repo-meta" style="margin:8px 0">
-          ${repo.language ? `<span>${escapeHtml(repo.language)}</span>` : ""}
+          ${repo.language ? `<span>${(() => { const live = currentRepos.find((r) => r.name === name); const sc = live ? sanitizeColor(live.languageColor) : null; return sc ? `<span class="lang-dot" style="background:${sc}"></span> ` : ""; })()}${escapeHtml(repo.language)}</span>` : ""}
           <span>Trended <strong>${repo.count}</strong> day${repo.count !== 1 ? "s" : ""}</span>
           <span>First seen: ${repo.firstSeen}</span>
           <span>Last seen: ${repo.lastSeen}</span>

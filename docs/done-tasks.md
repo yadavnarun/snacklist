@@ -122,3 +122,6 @@
 - Trending sort persistence: sort preference saved to localStorage, restored on page load with pre-selected dropdown, applied after data loads; also fixed sortRepos/filterRepos to use renderPagedList and repo-cards container
 - Analytics date range presets: 7d/30d/90d/All quick-select buttons next to date pickers, click sets from/to and triggers Apply (or Reset for All), inline-flex layout
 - Repo detail contributors: shows built-by avatars with GitHub links on detail page when repo is in current trending data, lazy-loaded images, graceful fallback when not available
+- Archive sort dropdown: reuses parameterized buildSortSelect for archive page, sort by rank/stars/today/name with localStorage persistence, applied after data loads
+- Service worker cache v2: bumped CACHE_NAME to clear stale v1 caches, fixed unhandled rejection in stale-while-revalidate pattern for static assets
+- Repo detail language dot: colored dot from live trending data shown next to language name on detail page, graceful fallback when color unavailable

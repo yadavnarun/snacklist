@@ -1,4 +1,4 @@
-const CACHE_NAME = "snacklist-v1";
+const CACHE_NAME = "snacklist-v2";
 const STATIC_ASSETS = ["/", "/css/style.css", "/js/app.js", "/manifest.json"];
 
 self.addEventListener("install", (e) => {
@@ -40,7 +40,7 @@ self.addEventListener("fetch", (e) => {
         caches.open(CACHE_NAME).then((cache) => cache.put(e.request, clone));
         return res;
       });
-      return cached || fetchPromise;
+      return cached ? (fetchPromise.catch(() => {}), cached) : fetchPromise;
     })
   );
 });
