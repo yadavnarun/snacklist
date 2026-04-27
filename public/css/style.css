@@ -1014,6 +1014,37 @@ select:focus, input[type="date"]:focus {
   border-color: var(--text-muted);
 }
 
+.mini-bar-wrap { margin-bottom: 14px; }
+.mini-bar {
+  display: flex;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--border);
+}
+.mini-bar-seg { min-width: 2px; transition: width 0.3s; }
+.mini-bar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.mini-bar-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.trending-summary {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+  line-height: 1.6;
+}
+
 .nav-badge {
   display: inline-block;
   min-width: 16px;

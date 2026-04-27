@@ -603,18 +603,68 @@ async function loadTrendingData() {
     };
   });
 
-  const periodLabel = appState.period === "daily" ? "today" : "this week";
   const newCount = currentRepos.filter((r) => r.isNew).length;
   container.innerHTML = `
     ${renderWhatsHot(currentRepos)}
-    <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px">
-      ${currentRepos.length} repos trending ${periodLabel}${newCount > 0 ? ` &middot; <span style="color:var(--green)">${newCount} new</span>` : ""}
-    </p>
+    <p class="trending-summary">${buildTrendingSummary(currentRepos, newCount)}</p>
+    ${renderLangMiniBar(currentRepos)}
     <div id="repo-cards"></div>
   `;
   renderPagedList(currentRepos, document.getElementById("repo-cards"));
   initWhatsHotToggle();
   notifyBookmarkedTrending(currentRepos);
+}
+
+function renderLangMiniBar(repos) {
+  const langCounts = {};
+  const langColors = {};
+  for (const r of repos) {
+    if (!r.language) continue;
+    langCounts[r.language] = (langCounts[r.language] || 0) + 1;
+    if (r.languageColor && !langColors[r.language]) langColors[r.language] = r.languageColor;
+  }
+  const sorted = Object.entries(langCounts).sort((a, b) => b[1] - a[1]);
+  if (sorted.length < 2) return "";
+  const total = repos.length;
+  const segments = sorted.map(([lang, count]) => {
+    const pct = ((count / total) * 100).toFixed(1);
+    const safe = sanitizeColor(langColors[lang]);
+    const color = safe || `hsl(${[...lang].reduce((h, c) => h + c.charCodeAt(0), 0) % 360}, 55%, 55%)`;
+    return `<div class="mini-bar-seg" style="width:${pct}%;background:${color}" title="${escapeHtml(lang)}: ${count} (${pct}%)"></div>`;
+  }).join("");
+  const legend = sorted.slice(0, 8).map(([lang]) => {
+    const safe = sanitizeColor(langColors[lang]);
+    const color = safe || `hsl(${[...lang].reduce((h, c) => h + c.charCodeAt(0), 0) % 360}, 55%, 55%)`;
+    return `<span class="mini-bar-label"><span class="lang-dot" style="background:${color}"></span>${escapeHtml(lang)}</span>`;
+  }).join("");
+  return `<div class="mini-bar-wrap"><div class="mini-bar">${segments}</div><div class="mini-bar-legend">${legend}${sorted.length > 8 ? `<span class="mini-bar-label" style="color:var(--text-muted)">+${sorted.length - 8} more</span>` : ""}</div></div>`;
+}
+
+function buildTrendingSummary(repos, newCount) {
+  if (!repos.length) return "";
+  const parts = [];
+  const periodLabel = appState.period === "daily" ? "today" : "this week";
+
+  const langCounts = {};
+  for (const r of repos) if (r.language) langCounts[r.language] = (langCounts[r.language] || 0) + 1;
+  const topLangs = Object.entries(langCounts).sort((a, b) => b[1] - a[1]);
+  if (topLangs.length > 0) {
+    const [topLang, topCount] = topLangs[0];
+    const pct = ((topCount / repos.length) * 100).toFixed(0);
+    parts.push(`<strong>${escapeHtml(topLang)}</strong> leads with ${topCount} repo${topCount !== 1 ? "s" : ""} (${pct}%)`);
+  }
+
+  const fastest = repos.reduce((a, b) => (b.todayStars || 0) > (a.todayStars || 0) ? b : a, repos[0]);
+  if (fastest.todayStars > 0) {
+    parts.push(`fastest riser is <a href="#/repo?name=${encodeURIComponent(fastest.name)}" style="color:var(--accent)">${escapeHtml(fastest.name)}</a> (+${formatNum(fastest.todayStars)})`);
+  }
+
+  if (newCount > 0) parts.push(`<span style="color:var(--green)">${newCount} new</span> since yesterday`);
+
+  const totalStars = repos.reduce((s, r) => s + (r.todayStars || 0), 0);
+  if (totalStars > 0) parts.push(`${formatNum(totalStars)} stars gained ${periodLabel}`);
+
+  return `${repos.length} repos trending ${periodLabel}. ${parts.join(" · ")}.`;
 }
 
 function notifyBookmarkedTrending(repos) {
@@ -1612,18 +1662,19 @@ function renderMostImproved(repos) {
   }).join("");
 }
 
-function renderSparkline(dates, allDates) {
+function renderSparkline(dates, allDates, opts = {}) {
   if (!dates?.length || !allDates?.length) return "";
   const dateSet = new Set(dates);
-  const w = 80;
-  const h = 20;
+  const w = opts.width || 80;
+  const h = opts.height || 20;
+  const sw = opts.strokeWidth || 1.5;
   const total = allDates.length;
   if (total < 2) return "";
   const step = w / (total - 1);
   const points = allDates.map((d, i) => ({ x: i * step, y: dateSet.has(d) ? 4 : h - 2 }));
   const path = points.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y}`).join(" ");
-  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="vertical-align:middle" aria-hidden="true">
-    <path d="${path}" fill="none" stroke="var(--green)" stroke-width="1.5" stroke-linejoin="round"/>
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="vertical-align:middle;${opts.style || ""}" aria-hidden="true">
+    <path d="${path}" fill="none" stroke="var(--green)" stroke-width="${sw}" stroke-linejoin="round"/>
   </svg>`;
 }
 
@@ -1770,7 +1821,7 @@ async function renderRepoDetail(params) {
         ${repo.dates?.length ? `
           <div style="margin:16px 0">
             <h3 style="font-size:14px;margin-bottom:8px">Trending Activity</h3>
-            ${renderSparkline(repo.dates, dates.length ? [...dates].sort() : repo.dates)}
+            ${renderSparkline(repo.dates, dates.length ? [...dates].sort() : repo.dates, { width: 600, height: 40, strokeWidth: 2, style: "max-width:100%;height:auto;" })}
           </div>
           <div style="margin:16px 0">
             <h3 style="font-size:14px;margin-bottom:8px">Dates Trending (${repo.dates.length})</h3>

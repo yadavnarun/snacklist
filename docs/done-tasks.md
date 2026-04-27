@@ -88,3 +88,6 @@
 - Repo detail bookmark: Watch/Unwatch button in detail page header next to repo name, uses existing delegated click handler
 - Analytics export: frequency CSV and streaks CSV download buttons on analytics page, respects active date range filter, proper CSV escaping
 - Bookmark import/export: Export downloads JSON array, Import merges with existing via file picker, validates format, re-renders page and updates badge
+- Trending summary sentence: natural language line showing top language with %, fastest riser linked to detail, new count, total stars gained
+- Repo detail fullwidth sparkline: sparkline function accepts opts (width/height/strokeWidth/style), detail page uses 600x40 responsive SVG, inline sparklines unchanged
+- Trending language mini-bar: stacked horizontal bar showing language proportions with data-driven colors, tooltip with counts, compact legend of top 8 languages
