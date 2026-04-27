@@ -63,6 +63,7 @@
   --orange: oklch(0.6 0.16 70);
   --orange-bg: oklch(0.94 0.04 70);
   --red: oklch(0.52 0.2 25);
+  --bg-card: var(--surface);
   --radius: 6px;
   --shadow: 0 1px 2px oklch(0.22 0.02 25 / 0.06);
 }
@@ -82,6 +83,7 @@
     --green-bg: oklch(0.22 0.04 150);
     --orange: oklch(0.72 0.14 70);
     --orange-bg: oklch(0.22 0.04 70);
+    --bg-card: var(--surface);
     --red: oklch(0.68 0.18 25);
     --shadow: 0 1px 3px oklch(0 0 0 / 0.3);
   }
@@ -96,6 +98,7 @@
   --text-muted: oklch(0.48 0.01 25);
   --accent: oklch(0.72 0.14 25);
   --accent-light: oklch(0.24 0.05 25);
+  --bg-card: var(--surface);
   --green: oklch(0.7 0.14 150);
   --green-bg: oklch(0.22 0.04 150);
   --orange: oklch(0.72 0.14 70);
@@ -113,6 +116,7 @@
   --text-muted: oklch(0.58 0.015 25);
   --accent: oklch(0.58 0.18 25);
   --accent-light: oklch(0.94 0.04 25);
+  --bg-card: var(--surface);
   --green: oklch(0.52 0.14 150);
   --green-bg: oklch(0.94 0.04 150);
   --orange: oklch(0.6 0.16 70);
@@ -352,7 +356,7 @@ a:hover { text-decoration: underline; }
   flex-wrap: wrap;
   margin-bottom: 20px;
   position: sticky;
-  top: 0;
+  top: 52px;
   z-index: 50;
   background: var(--bg);
   padding: 12px 0;
@@ -377,6 +381,9 @@ a:hover { text-decoration: underline; }
 .toggle-btn.active { background: var(--accent); color: white; }
 .toggle-btn:hover:not(.active) { background: var(--surface-hover); }
 
+select, input[type="date"], input[type="text"], input[type="search"] {
+  font-family: var(--font-body);
+}
 select, input[type="date"] {
   padding: 7px 12px;
   border: 1px solid var(--border);
@@ -566,11 +573,11 @@ select:focus, input[type="date"]:focus {
   gap: var(--space-base);
   align-items: flex-start;
   flex-wrap: wrap;
-  transition: border-color 0.15s ease-out, transform 0.15s ease-out;
+  transition: border-color 0.15s ease-out;
   margin-bottom: 0;
   cursor: pointer;
 }
-.repo-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+.repo-card:hover { border-color: var(--accent); }
 .repo-expand {
   width: 100%;
   padding-top: 12px;

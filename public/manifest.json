@@ -4,8 +4,8 @@
   "description": "Browse and search GitHub's trending repositories archive with analytics and historical data.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#fafbfc",
-  "theme_color": "#0969da",
+  "background_color": "#f9f5f4",
+  "theme_color": "#d4542c",
   "icons": [
     {
       "src": "/assets/icon-192.svg",

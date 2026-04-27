@@ -1903,7 +1903,7 @@ async function renderRepoDetail(params) {
     </div>
     <div class="repo-detail-header">
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-        <h2 style="margin:0"><a href="https://github.com/${escapeHtml(name)}" target="_blank" rel="noopener">${escapeHtml(name)}</a></h2>
+        <h2 style="margin:0;font-family:var(--font-display);letter-spacing:-0.02em"><a href="https://github.com/${escapeHtml(name)}" target="_blank" rel="noopener">${escapeHtml(name)}</a></h2>
         <button class="bookmark-btn" data-repo="${escapeHtml(name)}">${isBookmarked(name) ? "★ Unwatch" : "☆ Watch"}</button>
       </div>
       ${repo ? `
@@ -1980,7 +1980,7 @@ async function renderBookmarks() {
   rows.sort(sortFns[savedSort] || sortFns.trending);
 
   app.innerHTML = `
-    <h2 style="font-size:18px;margin-bottom:8px">Bookmarks</h2>
+    <h2 style="font-family:var(--font-display);font-size:1.25rem;font-weight:700;margin-bottom:8px;letter-spacing:-0.02em">Bookmarks</h2>
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:wrap">
       <span style="font-size:13px;color:var(--text-muted)">
         ${bookmarks.length} watched repo${bookmarks.length !== 1 ? "s" : ""}${trendingCount > 0 ? ` &middot; <span style="color:var(--green)">${trendingCount} trending now</span>` : ""}
@@ -2126,8 +2126,8 @@ function showError(container, message) {
   const target = typeof container === "string" ? document.getElementById(container) : container;
   if (!target) return;
   target.innerHTML = `
-    <div class="empty-state" style="border:1px solid var(--red, #e53e3e);border-radius:8px;padding:24px;margin:16px 0">
-      <h3 style="color:var(--red, #e53e3e)">Something went wrong</h3>
+    <div class="empty-state" style="border:1px solid var(--red);border-radius:var(--radius);padding:24px;margin:16px 0">
+      <h3 style="color:var(--red);font-family:var(--font-display)">Something went wrong</h3>
       <p>${escapeHtml(message)}</p>
       <button onclick="route()" style="margin-top:12px;padding:6px 16px;border-radius:6px;border:1px solid var(--border);background:var(--bg-card);color:var(--text);cursor:pointer">Try again</button>
     </div>
@@ -2419,7 +2419,7 @@ function toggleShortcutModal() {
 
   overlay.innerHTML = `
     <div class="modal-content" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" tabindex="-1">
-      <h3 style="margin-bottom:16px">Keyboard Shortcuts</h3>
+      <h3 style="margin-bottom:16px;font-family:var(--font-display);letter-spacing:-0.01em">Keyboard Shortcuts</h3>
       <table class="shortcut-table">
         <tr><td><kbd>/</kbd></td><td>Focus search</td></tr>
         <tr><td><kbd>?</kbd></td><td>Toggle this help</td></tr>
