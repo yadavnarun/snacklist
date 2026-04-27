@@ -292,7 +292,7 @@ function renderRepoCard(repo) {
     .slice(0, 5)
     .map(
       (u) =>
-        `<img src="${escapeHtml(u.avatar)}${u.avatar.includes('?') ? '&' : '?'}s=40" alt="${escapeHtml(u.username)}" title="${escapeHtml(u.username)}" loading="lazy">`
+        `<img data-src="${escapeHtml(u.avatar)}${u.avatar.includes('?') ? '&' : '?'}s=40" alt="${escapeHtml(u.username)}" title="${escapeHtml(u.username)}" class="lazy-img">`
     )
     .join("");
 
@@ -484,6 +484,7 @@ async function loadTrendingData() {
     <div id="repo-cards"></div>
   `;
   renderPagedList(currentRepos, document.getElementById("repo-cards"));
+  initWhatsHotToggle();
 }
 
 function renderWhatsHot(repos) {
@@ -492,6 +493,7 @@ function renderWhatsHot(repos) {
     .sort((a, b) => b.todayStars - a.todayStars)
     .slice(0, 5);
   if (hot.length === 0) return "";
+  const collapsed = localStorage.getItem("whats-hot-collapsed") === "1";
   const cards = hot
     .map(
       (r) => `<a href="${escapeHtml(r.url)}" target="_blank" rel="noopener" class="hot-card">
@@ -501,10 +503,32 @@ function renderWhatsHot(repos) {
       </a>`
     )
     .join("");
-  return `<div class="whats-hot">
-    <h3 class="whats-hot-title">What's Hot</h3>
-    <div class="hot-cards">${cards}</div>
+  return `<div class="whats-hot${collapsed ? " collapsed" : ""}">
+    <h3 class="whats-hot-title" id="whats-hot-toggle" role="button" tabindex="0" aria-expanded="${!collapsed}">
+      <span class="whats-hot-arrow">${collapsed ? "&#9654;" : "&#9660;"}</span> What's Hot
+    </h3>
+    <div class="hot-cards"${collapsed ? ' style="display:none"' : ""}>${cards}</div>
   </div>`;
+}
+
+function initWhatsHotToggle() {
+  const toggle = document.getElementById("whats-hot-toggle");
+  if (!toggle) return;
+  toggle.addEventListener("click", toggleWhatsHot);
+  toggle.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleWhatsHot(); } });
+}
+
+function toggleWhatsHot() {
+  const section = document.querySelector(".whats-hot");
+  if (!section) return;
+  const cards = section.querySelector(".hot-cards");
+  const arrow = section.querySelector(".whats-hot-arrow");
+  const toggle = document.getElementById("whats-hot-toggle");
+  const isCollapsed = section.classList.toggle("collapsed");
+  cards.style.display = isCollapsed ? "none" : "";
+  arrow.innerHTML = isCollapsed ? "&#9654;" : "&#9660;";
+  toggle.setAttribute("aria-expanded", String(!isCollapsed));
+  localStorage.setItem("whats-hot-collapsed", isCollapsed ? "1" : "0");
 }
 
 const PAGE_SIZE = 25;
@@ -1163,6 +1187,18 @@ async function renderRepoDetail(params) {
   `;
 }
 
+async function renderNotFound() {
+  const app = document.getElementById("app");
+  const { page } = parseHash();
+  app.innerHTML = `
+    <div class="not-found">
+      <h2>404</h2>
+      <p>Page <code>${escapeHtml(page)}</code> doesn't exist.</p>
+      <a href="#/" class="toggle-btn active" style="display:inline-block;margin-top:12px;text-decoration:none">Go to Trending</a>
+    </div>
+  `;
+}
+
 function parseHash() {
   const hash = (location.hash || "#/").slice(1);
   const [path, qs] = hash.split("?");
@@ -1196,8 +1232,9 @@ function route() {
   });
 
   const app = document.getElementById("app");
+  const knownPages = { "": true, trending: true, archive: true, analytics: true, repo: true };
   const renderMap = { archive: renderArchive, analytics: renderAnalytics, repo: () => renderRepoDetail(params) };
-  const render = renderMap[page] || renderTrending;
+  const render = knownPages[page] ? (renderMap[page] || renderTrending) : renderNotFound;
 
   app.classList.add("page-transition");
   app.classList.add("page-fade-out");
@@ -1218,9 +1255,32 @@ function route() {
   }
 }
 
+const lazyObserver = new IntersectionObserver((entries) => {
+  for (const entry of entries) {
+    if (entry.isIntersecting) {
+      const img = entry.target;
+      img.src = img.dataset.src;
+      img.removeAttribute("data-src");
+      img.classList.remove("lazy-img");
+      lazyObserver.unobserve(img);
+    }
+  }
+}, { rootMargin: "200px" });
+
+const lazyMutationObserver = new MutationObserver((mutations) => {
+  for (const m of mutations) {
+    for (const node of m.addedNodes) {
+      if (node.nodeType !== 1) continue;
+      const imgs = node.matches?.(".lazy-img") ? [node] : node.querySelectorAll?.(".lazy-img") || [];
+      for (const img of imgs) lazyObserver.observe(img);
+    }
+  }
+});
+
 async function init() {
   initThemeToggle();
   initGlobalSearch();
+  lazyMutationObserver.observe(document.getElementById("app"), { childList: true, subtree: true });
   try {
     await loadIndex();
   } catch {

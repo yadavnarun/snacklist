@@ -52,3 +52,6 @@
 - Smooth page transitions: fade out/in (150ms) on route changes, respects prefers-reduced-motion
 - What's Hot section: top 5 repos by star jumps shown as horizontal scrollable cards above the trending list
 - Star growth on repo cards and detail page: shows star count change since first archive appearance, analytics pipeline tracks firstStars/latestStars
+- 404 page: unknown hash routes show friendly 404 with page name and link back to trending, instead of silently falling through
+- Lazy load avatars: IntersectionObserver + MutationObserver auto-loads avatar images when repo cards scroll into view (200px margin), placeholder background until loaded
+- Collapsible What's Hot: click title arrow to toggle, state persisted in localStorage, ARIA expanded attribute, keyboard accessible
