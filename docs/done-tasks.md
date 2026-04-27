@@ -106,3 +106,5 @@
 - Snapshot relative timestamp: timeAgo() utility shows "2h ago" style time on trending page ("Snapshot 3h ago") and archive page ("Captured ... (5h ago)") using fetchedAt from API data
 - Analytics page loading skeleton: 4-card highlight grid + 3 section blocks with pulsing animation while analytics data loads, replaces plain spinner
 - Color-blind friendly mode: CB toggle button in header, data-cb attribute swaps green/red to blue/orange (deuteranopia-friendly), works in both light and dark themes, persisted in localStorage
+- Bookmark sort options: sort dropdown on bookmarks page with 4 modes (trending first, name, most frequent, last seen), preference persisted in localStorage, live re-sort without re-fetch
+- Double-click repo card to open GitHub: dblclick on any repo card opens the GitHub URL in a new tab, ignores clicks on links/buttons, delegated handler on #app

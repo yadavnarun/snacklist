@@ -1967,9 +1967,17 @@ async function renderBookmarks() {
       firstSeen: freq?.firstSeen || "—",
       isTrending: trendingSet.has(name),
     };
-  }).sort((a, b) => b.isTrending - a.isTrending || b.count - a.count);
+  });
 
   const trendingCount = rows.filter((r) => r.isTrending).length;
+  const savedSort = localStorage.getItem("bookmark-sort") || "trending";
+  const sortFns = {
+    trending: (a, b) => b.isTrending - a.isTrending || b.count - a.count,
+    name: (a, b) => a.name.localeCompare(b.name),
+    frequency: (a, b) => b.count - a.count || a.name.localeCompare(b.name),
+    lastseen: (a, b) => (b.lastSeen === "—" ? "" : b.lastSeen).localeCompare(a.lastSeen === "—" ? "" : a.lastSeen),
+  };
+  rows.sort(sortFns[savedSort] || sortFns.trending);
 
   app.innerHTML = `
     <h2 style="font-size:18px;margin-bottom:8px">Bookmarks</h2>
@@ -1978,6 +1986,12 @@ async function renderBookmarks() {
         ${bookmarks.length} watched repo${bookmarks.length !== 1 ? "s" : ""}${trendingCount > 0 ? ` &middot; <span style="color:var(--green)">${trendingCount} trending now</span>` : ""}
       </span>
       <span style="flex:1"></span>
+      <select id="bookmark-sort">
+        <option value="trending"${savedSort === "trending" ? " selected" : ""}>Trending first</option>
+        <option value="name"${savedSort === "name" ? " selected" : ""}>Name</option>
+        <option value="frequency"${savedSort === "frequency" ? " selected" : ""}>Most frequent</option>
+        <option value="lastseen"${savedSort === "lastseen" ? " selected" : ""}>Last seen</option>
+      </select>
       <button class="btn-small btn-muted" id="export-bookmarks">Export</button>
       <label class="btn-small btn-muted" style="cursor:pointer">Import <input type="file" id="import-bookmarks" accept=".json" style="display:none"></label>
     </div>
@@ -2028,6 +2042,29 @@ async function renderBookmarks() {
       }
     };
     reader.readAsText(file);
+  });
+
+  document.getElementById("bookmark-sort")?.addEventListener("change", (e) => {
+    localStorage.setItem("bookmark-sort", e.target.value);
+    const list = app.querySelector(".bookmarks-list");
+    if (!list) return;
+    const sortFn = sortFns[e.target.value] || sortFns.trending;
+    rows.sort(sortFn);
+    list.innerHTML = rows.map((r) => `
+      <div class="bookmark-row">
+        <div style="flex:1;min-width:0">
+          <div>
+            <a href="#/repo?name=${encodeURIComponent(r.name)}">${escapeHtml(r.name)}</a>
+            ${r.isTrending ? '<span class="new-badge">TRENDING</span>' : ""}
+            ${r.language ? `<span class="freq-lang">${escapeHtml(r.language)}</span>` : ""}
+          </div>
+          <div style="font-size:12px;color:var(--text-muted)">
+            ${r.count > 0 ? `Trended ${r.count} day${r.count !== 1 ? "s" : ""} &middot; ` : ""}Last seen ${r.lastSeen}${r.firstSeen !== "—" && r.firstSeen !== r.lastSeen ? ` &middot; First seen ${r.firstSeen}` : ""}
+          </div>
+        </div>
+        <button class="bookmark-btn" data-repo="${escapeHtml(r.name)}">★ Unwatch</button>
+      </div>
+    `).join("");
   });
 }
 
@@ -2221,6 +2258,13 @@ function initCardExpand() {
     const showing = expand.style.display !== "none";
     expand.style.display = showing ? "none" : "block";
     card.classList.toggle("expanded", !showing);
+  });
+  document.getElementById("app").addEventListener("dblclick", (e) => {
+    if (e.target.closest("a, button")) return;
+    const card = e.target.closest(".repo-card");
+    if (!card) return;
+    const link = card.querySelector(".repo-name a[href]");
+    if (link && link.href) window.open(link.href, "_blank", "noopener");
   });
 }
 

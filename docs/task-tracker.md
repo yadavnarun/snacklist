@@ -6,5 +6,5 @@ Read ONLY this file before each iteration. Check done-tasks.md only if unsure wh
 ## TBD
 
 - Repo card star sparkline tooltip: show exact star count on hover over sparkline points
-- Double-click repo card to open GitHub: quick access without expanding card first
-- Bookmark sort options: sort bookmarks by name, trending frequency, or last seen date
+- Bookmark search/filter: inline text filter on bookmarks page to quickly find watched repos
+- Trending page mini-stats: show total stars gained and average stars per repo in the summary area
