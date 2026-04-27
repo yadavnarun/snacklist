@@ -97,3 +97,6 @@
 - Reduced motion: global CSS rule disables all transitions/animations when prefers-reduced-motion is set, JS smooth scrolls fall back to instant
 - Error retry with backoff: fetchJSON retries once with 1s delay on 5xx status or network error before returning null
 - Accessible focus ring: global :focus-visible outline on all elements, removed outline:none from inputs, :focus:not(:focus-visible) hides ring for mouse users
+- Focus trap in modal: Tab/Shift+Tab cycles within shortcut modal, auto-focus on open, Close button, role=dialog aria-modal=true
+- Repo card hover sparkline: 120x20 trending activity sparkline appears on card hover/kb-focus, freqDates passed from analytics data, fades in with opacity transition
+- Archive page repo count sparkline: 200x32 SVG mini chart showing repo count per day over last 30 archived days, blue dot highlights current date, frequency data fetched alongside archive data

@@ -430,6 +430,7 @@ function renderRepoCard(repo) {
           <span>&#9741; ${formatNum(repo.forks)}</span>
         </div>
         ${avatars ? `<div class="repo-avatars">${avatars}</div>` : ""}
+        ${repo.freqDates ? `<div class="hover-sparkline">${renderSparkline(repo.freqDates, appState.index?.availableDates?.length ? [...appState.index.availableDates].sort() : repo.freqDates, { width: 120, height: 20 })}</div>` : ""}
       </div>
       <div class="repo-stars-delta">
         ${repo.todayStars ? `&#9650; ${formatNum(repo.todayStars)}` : ""}
@@ -611,6 +612,7 @@ async function loadTrendingData() {
       starGrowth,
       firstStars: freq?.firstStars ?? null,
       latestStars: freq?.latestStars ?? null,
+      freqDates: freq?.dates || null,
       risingFast: (r.todayStars || 0) > risingThreshold && risingThreshold > 0,
     };
   });
@@ -1146,6 +1148,27 @@ async function renderArchive() {
 
 let currentArchiveRepos = [];
 
+function renderRepoCountSparkline(freqRepos, availDates, currentDate) {
+  if (!freqRepos?.length || !availDates?.length) return "";
+  const sorted = [...availDates].sort();
+  const last30 = sorted.slice(-30);
+  if (last30.length < 2) return "";
+  const countMap = {};
+  for (const d of last30) countMap[d] = 0;
+  for (const r of freqRepos) {
+    if (!r.dates) continue;
+    for (const d of r.dates) { if (countMap[d] != null) countMap[d]++; }
+  }
+  const values = last30.map((d) => countMap[d]);
+  const max = Math.max(...values) || 1;
+  const w = 200, h = 32;
+  const step = w / (values.length - 1);
+  const points = values.map((v, i) => `${(i * step).toFixed(1)},${(h - 2 - (v / max) * (h - 4)).toFixed(1)}`).join(" ");
+  const curIdx = last30.indexOf(currentDate);
+  const dot = curIdx >= 0 ? `<circle cx="${(curIdx * step).toFixed(1)}" cy="${(h - 2 - (values[curIdx] / max) * (h - 4)).toFixed(1)}" r="3" fill="var(--accent)"/>` : "";
+  return `<div class="archive-count-sparkline"><svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="max-width:100%;height:auto" aria-label="Repo count trend (last 30 days)"><polyline points="${points}" fill="none" stroke="var(--green)" stroke-width="1.5" stroke-linejoin="round"/>${dot}</svg><span class="sparkline-label">Repos/day (30d)</span></div>`;
+}
+
 async function loadArchiveData(date) {
   const container = document.getElementById("repo-list");
   container.innerHTML = `<div class="loading"><div class="spinner"></div> Loading...</div>`;
@@ -1156,11 +1179,12 @@ async function loadArchiveData(date) {
 
   const fetches = [
     fetchJSON(`${API}/trending?period=${appState.period}&lang=${appState.language}&date=${date}`),
+    fetchJSON(`${API}/analytics?type=frequency`),
   ];
   if (prevDate) {
     fetches.push(fetchJSON(`${API}/trending?period=${appState.period}&lang=${appState.language}&date=${prevDate}`));
   }
-  const [data, prevData] = await Promise.all(fetches);
+  const [data, freqData, prevData] = await Promise.all(fetches);
 
   if (!data?.repos?.length) {
     container.innerHTML = `
@@ -1202,6 +1226,7 @@ async function loadArchiveData(date) {
       <span>${data.repos.length} repos</span>
     </div>
     ${renderLangMiniBar(data.repos)}
+    ${renderRepoCountSparkline(freqData?.repos, dates, date)}
     <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px">
       Captured ${data.fetchedAt ? new Date(data.fetchedAt).toLocaleString() : date}${diffHtml}
     </p>
@@ -2274,7 +2299,7 @@ function toggleShortcutModal() {
   overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.remove(); });
 
   overlay.innerHTML = `
-    <div class="modal-content">
+    <div class="modal-content" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" tabindex="-1">
       <h3 style="margin-bottom:16px">Keyboard Shortcuts</h3>
       <table class="shortcut-table">
         <tr><td><kbd>/</kbd></td><td>Focus search</td></tr>
@@ -2289,9 +2314,25 @@ function toggleShortcutModal() {
         <tr><td><kbd>Esc</kbd></td><td>Close modal / blur search</td></tr>
       </table>
       <p style="margin-top:16px;font-size:12px;color:var(--text-muted)">Press <kbd>Esc</kbd> or click outside to close</p>
+      <button class="btn-small btn-muted" style="margin-top:12px" id="modal-close-btn">Close</button>
     </div>
   `;
   document.body.appendChild(overlay);
+
+  const content = overlay.querySelector(".modal-content");
+  content.focus();
+
+  overlay.querySelector("#modal-close-btn").addEventListener("click", () => overlay.remove());
+
+  overlay.addEventListener("keydown", (e) => {
+    if (e.key === "Tab") {
+      const focusable = overlay.querySelectorAll('button, [tabindex="-1"]');
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  });
 }
 
 init();
