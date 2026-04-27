@@ -5,7 +5,7 @@ Read ONLY this file before each iteration. Check done-tasks.md only if unsure wh
 
 ## TBD
 
-- Repo card language color dot: show colored dot next to language name on repo cards matching the scraped languageColor
-- Trending heatmap: small calendar heatmap on trending page showing how many repos trend per day over last 30 days
-- Offline indicator: subtle banner when service worker serves stale cached data and network is unavailable
-- Archive page language filter: dropdown to filter archive repos by language, matching trending page UX
+- Trending sort persistence: save sort preference to localStorage and restore on page load
+- Bookmark export reminder: if user has 10+ bookmarks and hasn't exported, show subtle "back up your bookmarks" hint once
+- Repo detail contributors: show built-by avatars on the repo detail page from today's trending data
+- Analytics date range presets: quick buttons (7d, 30d, 90d, all) next to the from/to date pickers

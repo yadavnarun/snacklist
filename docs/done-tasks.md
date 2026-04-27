@@ -116,3 +116,6 @@
 - Trending page mini-stats: total stars gained and average stars per repo shown inline in the trending summary sentence (~avg/repo format)
 - Design polish pass 2: removed redundant font-family/letter-spacing from inline heading styles (CSS handles it), added text-xs/text-sm/text-muted/text-secondary/empty-msg utility classes, replaced ~30 inline style declarations with classes
 - Keyboard shortcut cheat sheet on first visit: subtle floating hint banner appears 1.5s after first load, shows "press ? for shortcuts", dismisses on click or auto-fades after 6s, never shows again (localStorage flag)
+- Repo card language color dot: added scraped languageColor dots to compare cards (daily/weekly period compare) and What's Hot cards, matching existing dots in main repo cards and table view
+- Offline indicator: amber banner "You're offline — showing cached data" via online/offline events, auto-shows/hides, prepended to main content, dark mode variant
+- Trending heatmap: 30-day horizontal bar of colored cells showing daily trending repo count, intensity scales from frequency data, OKLCH warm palette, hover tooltips with date and count

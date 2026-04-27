@@ -1519,6 +1519,26 @@ kbd {
   .back-to-top { bottom: 72px; right: 16px; }
 }
 
+.trending-heatmap {
+  margin: 8px 0 12px;
+  overflow-x: auto;
+}
+.trending-heatmap svg { display: block; max-width: 100%; height: auto; }
+
+.offline-banner {
+  background: oklch(0.85 0.12 70);
+  color: oklch(0.3 0.06 70);
+  text-align: center;
+  padding: 8px 16px;
+  font-size: 0.8125rem;
+  border-radius: var(--radius);
+  margin-bottom: 12px;
+}
+[data-theme="dark"] .offline-banner {
+  background: oklch(0.35 0.08 70);
+  color: oklch(0.85 0.06 70);
+}
+
 .first-visit-hint {
   position: fixed;
   bottom: 80px;

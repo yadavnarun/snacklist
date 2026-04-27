@@ -665,6 +665,7 @@ async function loadTrendingData() {
   container.innerHTML = `
     ${renderWhatsHot(currentRepos)}
     <p class="trending-summary">${buildTrendingSummary(currentRepos, newCount)}</p>
+    ${renderTrendingHeatmap(freqData)}
     ${renderLangMiniBar(currentRepos)}
     ${fetchedAtHtml}
     <div id="repo-cards"></div>
@@ -775,7 +776,7 @@ async function loadComparePeriods() {
       <div class="repo-rank">#${r.rank}</div>
       <div style="flex:1;min-width:0">
         <a href="${escapeHtml(r.url)}" target="_blank" rel="noopener" class="repo-name">${escapeHtml(r.name)}</a>
-        ${r.language ? `<span class="repo-lang">${escapeHtml(r.language)}</span>` : ""}
+        ${r.language ? `<span class="repo-lang">${sanitizeColor(r.languageColor) ? `<span class="lang-dot" style="background:${sanitizeColor(r.languageColor)}"></span> ` : ""}${escapeHtml(r.language)}</span>` : ""}
         ${!inOther ? `<span class="badge new-badge">UNIQUE</span>` : ""}
       </div>
       <span class="text-sm text-muted" style="white-space:nowrap">&#9733; ${formatNum(r.stars)}${r.todayStars ? ` <span style="color:var(--green)">+${formatNum(r.todayStars)}</span>` : ""}</span>
@@ -821,7 +822,7 @@ function renderWhatsHot(repos) {
       (r) => `<a href="${escapeHtml(r.url)}" target="_blank" rel="noopener" class="hot-card">
         <span class="hot-stars">&#9733; ${formatNum(r.todayStars)}</span>
         <span class="hot-name">${escapeHtml(r.name)}</span>
-        ${r.language ? `<span class="hot-lang">${escapeHtml(r.language)}</span>` : ""}
+        ${r.language ? `<span class="hot-lang">${sanitizeColor(r.languageColor) ? `<span class="lang-dot" style="background:${sanitizeColor(r.languageColor)}"></span> ` : ""}${escapeHtml(r.language)}</span>` : ""}
       </a>`
     )
     .join("");
@@ -957,6 +958,30 @@ function renderHeatmap(availableDates, selectedDate) {
   }
 
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" class="heatmap-svg" role="img" aria-label="Archive coverage heatmap">${cells}${months.join("")}</svg>`;
+}
+
+function renderTrendingHeatmap(freqData) {
+  if (!freqData?.repos?.length) return "";
+  const dateCounts = {};
+  for (const r of freqData.repos) {
+    for (const d of r.dates || []) {
+      dateCounts[d] = (dateCounts[d] || 0) + 1;
+    }
+  }
+  const entries = Object.entries(dateCounts).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 30).reverse();
+  if (entries.length < 2) return "";
+  const max = Math.max(...entries.map(([, c]) => c));
+  const cellW = 18;
+  const gap = 3;
+  const h = 24;
+  const w = entries.length * (cellW + gap) - gap;
+  const cells = entries.map(([date, count], i) => {
+    const intensity = max > 0 ? count / max : 0;
+    const l = 0.92 - intensity * 0.45;
+    const c = 0.01 + intensity * 0.14;
+    return `<rect x="${i * (cellW + gap)}" y="0" width="${cellW}" height="${h}" rx="3" fill="oklch(${l.toFixed(2)} ${c.toFixed(3)} 25)"><title>${date}: ${count} repos</title></rect>`;
+  }).join("");
+  return `<div class="trending-heatmap"><svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="Daily trending activity">${cells}</svg></div>`;
 }
 
 // --- ARCHIVE PAGE ---
@@ -2304,6 +2329,7 @@ async function init() {
   document.addEventListener("keydown", handleKeyboard);
   initBackToTop();
   checkHealthAlert();
+  initOfflineIndicator();
   route();
 }
 
@@ -2323,6 +2349,25 @@ async function checkHealthAlert() {
     banner.querySelector("button").addEventListener("click", () => banner.remove());
     document.querySelector(".main")?.prepend(banner);
   } catch {}
+}
+
+function initOfflineIndicator() {
+  function update() {
+    let banner = document.getElementById("offline-banner");
+    if (!navigator.onLine) {
+      if (banner) return;
+      banner = document.createElement("div");
+      banner.id = "offline-banner";
+      banner.className = "offline-banner";
+      banner.textContent = "You’re offline — showing cached data";
+      document.querySelector(".main")?.prepend(banner);
+    } else if (banner) {
+      banner.remove();
+    }
+  }
+  window.addEventListener("online", update);
+  window.addEventListener("offline", update);
+  update();
 }
 
 function handleKeyboard(e) {
