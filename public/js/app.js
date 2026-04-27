@@ -296,11 +296,18 @@ function renderRepoCard(repo) {
     )
     .join("");
 
+  const allAvatars = (repo.builtBy || [])
+    .map(
+      (u) =>
+        `<a href="https://github.com/${escapeHtml(u.username)}" target="_blank" rel="noopener" title="${escapeHtml(u.username)}" style="display:inline-flex;align-items:center;gap:4px;text-decoration:none;color:var(--accent);font-size:12px"><img data-src="${escapeHtml(u.avatar)}${u.avatar.includes('?') ? '&' : '?'}s=40" alt="${escapeHtml(u.username)}" class="lazy-img" style="width:20px;height:20px;border-radius:50%"> ${escapeHtml(u.username)}</a>`
+    )
+    .join("");
+
   return `
-    <div class="repo-card">
+    <div class="repo-card" role="button" tabindex="0">
       <div class="repo-rank">#${repo.rank}${repo.rankChange ? `<span class="rank-change ${repo.rankChange > 0 ? "up" : "down"}" title="${repo.rankChange > 0 ? "+" : ""}${repo.rankChange} vs yesterday">${repo.rankChange > 0 ? "&#9650;" : "&#9660;"}${Math.abs(repo.rankChange)}</span>` : ""}</div>
       <div class="repo-info">
-        <div class="repo-name"><a href="${escapeHtml(repo.url)}" target="_blank" rel="noopener">${escapeHtml(repo.name)}</a>${repo.isNew ? '<span class="new-badge">NEW</span>' : ""}</div>
+        <div class="repo-name"><a href="${escapeHtml(repo.url)}" target="_blank" rel="noopener">${escapeHtml(repo.name)}</a>${repo.isNew ? '<span class="new-badge">NEW</span>' : ""}${repo.risingFast ? '<span class="rising-badge">RISING</span>' : ""}</div>
         ${repo.description ? `<div class="repo-desc">${escapeHtml(repo.description)}</div>` : ""}
         <div class="repo-meta">
           ${repo.language ? `<span>${langDot} ${escapeHtml(repo.language)}</span>` : ""}
@@ -313,6 +320,14 @@ function renderRepoCard(repo) {
       <div class="repo-stars-delta">
         ${repo.todayStars ? `&#9650; ${formatNum(repo.todayStars)}` : ""}
         <a href="#/repo?name=${encodeURIComponent(repo.name)}" class="repo-history-link" title="View trending history">History</a>
+      </div>
+      <div class="repo-expand" style="display:none">
+        ${repo.description ? `<p style="font-size:13px;color:var(--text-secondary);margin-bottom:8px">${escapeHtml(repo.description)}</p>` : ""}
+        ${allAvatars ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px">${allAvatars}</div>` : ""}
+        <div style="display:flex;gap:12px;font-size:12px">
+          <a href="${escapeHtml(repo.url)}" target="_blank" rel="noopener" style="color:var(--accent)">GitHub</a>
+          <a href="#/repo?name=${encodeURIComponent(repo.name)}" style="color:var(--accent)">Trending History</a>
+        </div>
       </div>
     </div>
   `;
@@ -461,6 +476,9 @@ async function loadTrendingData() {
 
   const prevMap = new Map((prevData?.repos || []).map((r) => [r.name, r]));
   const freqMap = new Map((freqData?.repos || []).map((r) => [r.name, r]));
+  const starValues = data.repos.map((r) => r.todayStars || 0).filter((v) => v > 0);
+  const avgStars = starValues.length > 0 ? starValues.reduce((a, b) => a + b, 0) / starValues.length : 0;
+  const risingThreshold = avgStars * 2;
   currentRepos = data.repos.map((r) => {
     const prev = prevMap.get(r.name);
     const freq = freqMap.get(r.name);
@@ -471,6 +489,7 @@ async function loadTrendingData() {
       isNew: prevData?.repos?.length > 0 && !prev,
       rankChange: prev ? prev.rank - r.rank : 0,
       starGrowth,
+      risingFast: (r.todayStars || 0) > risingThreshold && risingThreshold > 0,
     };
   });
 
@@ -1307,9 +1326,23 @@ function initBackToTop() {
   });
 }
 
+function initCardExpand() {
+  document.getElementById("app").addEventListener("click", (e) => {
+    if (e.target.closest("a, button")) return;
+    const card = e.target.closest(".repo-card");
+    if (!card) return;
+    const expand = card.querySelector(".repo-expand");
+    if (!expand) return;
+    const showing = expand.style.display !== "none";
+    expand.style.display = showing ? "none" : "block";
+    card.classList.toggle("expanded", !showing);
+  });
+}
+
 async function init() {
   initThemeToggle();
   initGlobalSearch();
+  initCardExpand();
   lazyMutationObserver.observe(document.getElementById("app"), { childList: true, subtree: true });
   try {
     await loadIndex();
@@ -1349,6 +1382,27 @@ function handleKeyboard(e) {
     }
   }
 
+  if (e.key === "j" || e.key === "k") {
+    const cards = document.querySelectorAll(".repo-card");
+    if (cards.length === 0) return;
+    const current = document.querySelector(".repo-card.kb-focus");
+    let idx = current ? [...cards].indexOf(current) : -1;
+    if (current) current.classList.remove("kb-focus");
+    idx = e.key === "j" ? Math.min(idx + 1, cards.length - 1) : Math.max(idx - 1, 0);
+    cards[idx].classList.add("kb-focus");
+    cards[idx].scrollIntoView({ block: "nearest", behavior: "smooth" });
+    return;
+  }
+
+  if (e.key === "Enter") {
+    const focused = document.querySelector(".repo-card.kb-focus");
+    if (focused) {
+      const link = focused.querySelector(".repo-name a");
+      if (link) link.click();
+    }
+    return;
+  }
+
   if (e.key === "?" || (e.key === "/" && e.shiftKey)) {
     e.preventDefault();
     toggleShortcutModal();
@@ -1379,6 +1433,8 @@ function toggleShortcutModal() {
         <tr><td><kbd>w</kbd></td><td>Switch to weekly</td></tr>
         <tr><td><kbd>&larr;</kbd></td><td>Previous day (archive)</td></tr>
         <tr><td><kbd>&rarr;</kbd></td><td>Next day (archive)</td></tr>
+        <tr><td><kbd>j</kbd> / <kbd>k</kbd></td><td>Navigate repo cards</td></tr>
+        <tr><td><kbd>Enter</kbd></td><td>Open focused repo</td></tr>
         <tr><td><kbd>Esc</kbd></td><td>Close modal / blur search</td></tr>
       </table>
       <p style="margin-top:16px;font-size:12px;color:var(--text-muted)">Press <kbd>Esc</kbd> or click outside to close</p>

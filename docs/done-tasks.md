@@ -58,3 +58,6 @@
 - Language trend sparklines: mini SVG line charts next to each language in the distribution legend, colored to match the donut segment
 - Back to top button: floating circular button appears after 400px scroll, smooth scrolls to top, repositioned above bottom nav on mobile, rAF-throttled scroll listener
 - Print stylesheet: hides nav/search/buttons/avatars, clean borders, avoid page breaks inside cards, shows external URLs after links
+- Keyboard nav: j/k moves between repo cards with accent outline focus indicator, Enter opens focused repo, shortcuts added to help modal
+- Expandable repo cards: click anywhere on card to reveal full description, all contributors with GitHub links, and quick nav links; delegated click handler ignores link/button clicks
+- Rising fast badge: orange "RISING" label on repos with todayStars > 2x the average, computed dynamically per load
