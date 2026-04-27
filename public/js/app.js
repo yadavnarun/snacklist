@@ -511,12 +511,7 @@ async function renderTrending() {
         <button class="toggle-btn" id="compare-periods-btn">Compare</button>
       </div>
       ${buildLanguageSelect(appState.language)}
-      <select id="sort-select">
-        <option value="rank">Rank</option>
-        <option value="stars">Total Stars</option>
-        <option value="delta">Stars Today</option>
-        <option value="name">Name</option>
-      </select>
+      ${buildSortSelect()}
       <div class="search-box">
         <input type="text" id="search-input" placeholder="Filter repos..." autocomplete="off">
       </div>
@@ -561,12 +556,19 @@ function setupTrendingListeners() {
     filterRepos(e.target.value);
   });
   document.getElementById("sort-select")?.addEventListener("change", (e) => {
+    localStorage.setItem("trending-sort", e.target.value);
     sortRepos(e.target.value);
   });
   document.getElementById("compare-periods-btn")?.addEventListener("click", loadComparePeriods);
   document.getElementById("export-trending-csv")?.addEventListener("click", () => exportRepos(currentRepos, "csv", "trending"));
   document.getElementById("export-trending-json")?.addEventListener("click", () => exportRepos(currentRepos, "json", "trending"));
   document.querySelector("#app .share-btn")?.addEventListener("click", (e) => shareCurrentView(e.target));
+}
+
+function buildSortSelect() {
+  const saved = localStorage.getItem("trending-sort") || "rank";
+  const opts = [["rank", "Rank"], ["stars", "Total Stars"], ["delta", "Stars Today"], ["name", "Name"]];
+  return `<select id="sort-select">${opts.map(([v, l]) => `<option value="${v}"${v === saved ? " selected" : ""}>${l}</option>`).join("")}</select>`;
 }
 
 function sortRepos(sortBy) {
@@ -584,14 +586,14 @@ function sortRepos(sortBy) {
     default:
       sorted.sort((a, b) => a.rank - b.rank);
   }
-  const container = document.getElementById("repo-list");
-  container.innerHTML = sorted.map(renderRepoCard).join("");
+  const container = document.getElementById("repo-cards") || document.getElementById("repo-list");
+  renderPagedList(sorted, container);
 }
 
 function filterRepos(query) {
-  const container = document.getElementById("repo-list");
+  const container = document.getElementById("repo-cards") || document.getElementById("repo-list");
   if (!query.trim()) {
-    container.innerHTML = currentRepos.map(renderRepoCard).join("");
+    renderPagedList(currentRepos, container);
     return;
   }
   const q = query.toLowerCase();
@@ -605,7 +607,7 @@ function filterRepos(query) {
     container.innerHTML = `<div class="empty-state"><h3>No matches for "${escapeHtml(query)}"</h3></div>`;
     return;
   }
-  container.innerHTML = filtered.map(renderRepoCard).join("");
+  renderPagedList(filtered, container);
 }
 
 async function loadTrendingData() {
@@ -670,7 +672,9 @@ async function loadTrendingData() {
     ${fetchedAtHtml}
     <div id="repo-cards"></div>
   `;
-  renderPagedList(currentRepos, document.getElementById("repo-cards"));
+  const savedSort = localStorage.getItem("trending-sort") || "rank";
+  if (savedSort !== "rank") sortRepos(savedSort);
+  else renderPagedList(currentRepos, document.getElementById("repo-cards"));
   initWhatsHotToggle();
   notifyBookmarkedTrending(currentRepos);
 }
@@ -1352,6 +1356,12 @@ async function renderAnalytics() {
       <input type="date" id="analytics-to" value="${defaultTo}"${defaultTo ? ` min="${sortedAvail[0]}" max="${defaultTo}"` : ""}>
       <button id="analytics-range-apply" class="btn-small">Apply</button>
       <button id="analytics-range-reset" class="btn-small btn-muted">Reset</button>
+      <span class="range-presets">
+        <button class="btn-small btn-muted range-preset" data-days="7">7d</button>
+        <button class="btn-small btn-muted range-preset" data-days="30">30d</button>
+        <button class="btn-small btn-muted range-preset" data-days="90">90d</button>
+        <button class="btn-small btn-muted range-preset" data-days="0">All</button>
+      </span>
       <span style="flex:1"></span>
       <button id="export-freq-csv" class="btn-small btn-muted">Export Frequency CSV</button>
       <button id="export-streaks-csv" class="btn-small btn-muted">Export Streaks CSV</button>
@@ -1505,6 +1515,25 @@ async function renderAnalytics() {
     document.getElementById("freq-list").innerHTML = renderFrequencyList(allFreqRepos, max, sortedAvail);
     const label = document.getElementById("freq-title");
     if (label) label.textContent = "Hall of Fame — Most Frequently Trending (90d)";
+  });
+
+  document.querySelectorAll(".range-preset").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const days = parseInt(btn.dataset.days, 10);
+      const fromEl = document.getElementById("analytics-from");
+      const toEl = document.getElementById("analytics-to");
+      if (days === 0) {
+        fromEl.value = defaultFrom;
+        toEl.value = defaultTo;
+        document.getElementById("analytics-range-reset")?.click();
+      } else {
+        toEl.value = defaultTo;
+        const d = new Date(defaultTo);
+        d.setDate(d.getDate() - days + 1);
+        fromEl.value = d.toISOString().split("T")[0];
+        document.getElementById("analytics-range-apply")?.click();
+      }
+    });
   });
 
   document.getElementById("freq-search")?.addEventListener("input", (e) => {
@@ -1938,6 +1967,12 @@ async function renderRepoDetail(params) {
           <span>Last seen: ${repo.lastSeen}</span>
           ${repo.firstStars != null && repo.latestStars != null && repo.latestStars !== repo.firstStars ? `<span class="star-growth ${repo.latestStars > repo.firstStars ? "up" : "down"}">&#9733; ${formatNum(repo.firstStars)} &rarr; ${formatNum(repo.latestStars)} (${repo.latestStars > repo.firstStars ? "+" : ""}${formatNum(repo.latestStars - repo.firstStars)})</span>` : ""}
         </div>
+        ${(() => {
+          const live = currentRepos.find((r) => r.name === name);
+          const contributors = live?.builtBy || [];
+          if (!contributors.length) return "";
+          return `<div style="margin:12px 0"><h3 style="font-size:14px;margin-bottom:8px">Contributors</h3><div style="display:flex;flex-wrap:wrap;gap:8px">${contributors.map((u) => `<a href="https://github.com/${escapeHtml(u.username)}" target="_blank" rel="noopener" title="${escapeHtml(u.username)}" style="display:inline-flex;align-items:center;gap:4px;text-decoration:none;color:var(--accent);font-size:12px"><img data-src="${escapeHtml(u.avatar)}${u.avatar.includes("?") ? "&" : "?"}s=40" alt="${escapeHtml(u.username)}" class="lazy-img" style="width:24px;height:24px;border-radius:50%"> ${escapeHtml(u.username)}</a>`).join("")}</div></div>`;
+        })()}
         ${repo.dates?.length ? `
           <div style="margin:16px 0">
             <h3 style="font-size:14px;margin-bottom:8px">Trending Activity</h3>

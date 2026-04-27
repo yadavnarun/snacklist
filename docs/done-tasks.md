@@ -119,3 +119,6 @@
 - Repo card language color dot: added scraped languageColor dots to compare cards (daily/weekly period compare) and What's Hot cards, matching existing dots in main repo cards and table view
 - Offline indicator: amber banner "You're offline — showing cached data" via online/offline events, auto-shows/hides, prepended to main content, dark mode variant
 - Trending heatmap: 30-day horizontal bar of colored cells showing daily trending repo count, intensity scales from frequency data, OKLCH warm palette, hover tooltips with date and count
+- Trending sort persistence: sort preference saved to localStorage, restored on page load with pre-selected dropdown, applied after data loads; also fixed sortRepos/filterRepos to use renderPagedList and repo-cards container
+- Analytics date range presets: 7d/30d/90d/All quick-select buttons next to date pickers, click sets from/to and triggers Apply (or Reset for All), inline-flex layout
+- Repo detail contributors: shows built-by avatars with GitHub links on detail page when repo is in current trending data, lazy-loaded images, graceful fallback when not available

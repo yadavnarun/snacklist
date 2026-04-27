@@ -1519,6 +1519,8 @@ kbd {
   .back-to-top { bottom: 72px; right: 16px; }
 }
 
+.range-presets { display: inline-flex; gap: 4px; margin-left: 4px; }
+
 .trending-heatmap {
   margin: 8px 0 12px;
   overflow-x: auto;

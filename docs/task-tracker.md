@@ -5,7 +5,7 @@ Read ONLY this file before each iteration. Check done-tasks.md only if unsure wh
 
 ## TBD
 
-- Trending sort persistence: save sort preference to localStorage and restore on page load
 - Bookmark export reminder: if user has 10+ bookmarks and hasn't exported, show subtle "back up your bookmarks" hint once
-- Repo detail contributors: show built-by avatars on the repo detail page from today's trending data
-- Analytics date range presets: quick buttons (7d, 30d, 90d, all) next to the from/to date pickers
+- Archive sort dropdown: add sort by stars/today/name/rank to archive page matching trending page UX
+- Repo detail language dot: show colored language dot on detail page matching card style
+- Service worker cache version bump: increment CACHE_NAME on deploy to bust stale static assets
