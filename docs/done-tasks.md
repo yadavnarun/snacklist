@@ -79,3 +79,6 @@
 - Archive diff export: Export CSV button in archive comparison view, outputs shared/only-in-A/only-in-B repos with category, name, language, stars, today stars, rank
 - Bookmark notifications: browser Notification API alerts once per day when watched repos are trending, permission prompt on first trigger, icon and tag for dedup
 - Language filter chip: clickable language on repo cards sets the trending language filter, updates select and hash, re-fetches data; langToSlug utility added to app.js
+- Responsive archive heatmap: SVG scales to fit container width with max-width:100% and height:auto, no more horizontal overflow on mobile
+- Keyboard bookmark shortcut: b key toggles watch/unwatch on focused repo card, updates badge and button text live, added to help modal
+- Infinite scroll: IntersectionObserver sentinel replaces "Show more" button, auto-loads next page when scrolling near bottom (200px margin), works for both card and table views

@@ -316,6 +316,10 @@ select:focus, input[type="date"]:focus {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
+.heatmap-svg {
+  max-width: 100%;
+  height: auto;
+}
 .heatmap-svg rect:hover {
   stroke: var(--text-secondary);
   stroke-width: 1;
@@ -1009,6 +1013,8 @@ select:focus, input[type="date"]:focus {
 .btn-small.btn-muted:hover {
   border-color: var(--text-muted);
 }
+
+.scroll-sentinel { height: 1px; }
 
 .lang-chip {
   cursor: pointer;

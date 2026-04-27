@@ -754,11 +754,12 @@ function buildViewToggle() {
 function renderPagedList(repos, container) {
   const mode = getViewMode();
   let shown = 0;
+  let observer;
 
   function showMore() {
     const batch = repos.slice(shown, shown + PAGE_SIZE);
-    const existingBtn = container.querySelector(".load-more-btn");
-    if (existingBtn) existingBtn.remove();
+    const existingSentinel = container.querySelector(".scroll-sentinel");
+    if (existingSentinel) { if (observer) observer.unobserve(existingSentinel); existingSentinel.remove(); }
 
     if (mode === "table") {
       let table = container.querySelector(".repo-table");
@@ -774,9 +775,13 @@ function renderPagedList(repos, container) {
 
     shown += batch.length;
     if (shown < repos.length) {
-      container.insertAdjacentHTML("beforeend",
-        `<button class="load-more-btn">Show more (${repos.length - shown} remaining)</button>`);
-      container.querySelector(".load-more-btn").addEventListener("click", showMore);
+      const sentinel = document.createElement("div");
+      sentinel.className = "scroll-sentinel";
+      container.appendChild(sentinel);
+      observer = new IntersectionObserver((entries) => {
+        if (entries[0].isIntersecting) showMore();
+      }, { rootMargin: "200px" });
+      observer.observe(sentinel);
     }
   }
   showMore();
@@ -1991,6 +1996,31 @@ function handleKeyboard(e) {
     return;
   }
 
+  if (e.key === "b") {
+    const focused = document.querySelector(".repo-card.kb-focus");
+    if (focused) {
+      const nameEl = focused.querySelector(".repo-name a");
+      if (nameEl) {
+        const repoName = decodeURIComponent(focused.querySelector(".repo-history-link")?.getAttribute("href")?.split("name=")[1] || "");
+        if (repoName) {
+          const added = toggleBookmark(repoName);
+          const badge = focused.querySelector(".bookmark-badge");
+          if (added && !badge) {
+            const span = document.createElement("span");
+            span.className = "bookmark-badge";
+            span.textContent = "WATCHING";
+            nameEl.after(span);
+          } else if (!added && badge) {
+            badge.remove();
+          }
+          const bmBtn = focused.querySelector(".bookmark-btn");
+          if (bmBtn) bmBtn.textContent = added ? "★ Unwatch" : "☆ Watch";
+        }
+      }
+    }
+    return;
+  }
+
   if (e.key === "?" || (e.key === "/" && e.shiftKey)) {
     e.preventDefault();
     toggleShortcutModal();
@@ -2023,6 +2053,7 @@ function toggleShortcutModal() {
         <tr><td><kbd>&rarr;</kbd></td><td>Next day (archive)</td></tr>
         <tr><td><kbd>j</kbd> / <kbd>k</kbd></td><td>Navigate repo cards</td></tr>
         <tr><td><kbd>Enter</kbd></td><td>Open focused repo</td></tr>
+        <tr><td><kbd>b</kbd></td><td>Toggle bookmark on focused repo</td></tr>
         <tr><td><kbd>Esc</kbd></td><td>Close modal / blur search</td></tr>
       </table>
       <p style="margin-top:16px;font-size:12px;color:var(--text-muted)">Press <kbd>Esc</kbd> or click outside to close</p>
