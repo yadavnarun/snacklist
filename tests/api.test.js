@@ -7,6 +7,7 @@ import { onRequestGet as meta } from "../functions/api/meta.js";
 import { onRequestGet as archive } from "../functions/api/archive.js";
 import { onRequestGet as feed } from "../functions/api/feed.js";
 import { onRequestGet as repo } from "../functions/api/repo.js";
+import { onRequestGet as health } from "../functions/api/health.js";
 
 function makeRequest(url) {
   return { url };
@@ -412,5 +413,28 @@ describe("repo API", () => {
     const body = await res.json();
     assert.equal(body.repo.name, "user/repo");
     assert.equal(body.repo.count, 10);
+  });
+});
+
+describe("health API", () => {
+  it("returns default when no health data exists", async () => {
+    const res = await health({ env: makeEnv() });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.status, "unknown");
+    assert.equal(body.lastScrape, null);
+  });
+
+  it("returns health data when available", async () => {
+    const data = {
+      lastScrape: "2026-04-27T00:00:00Z",
+      durationSeconds: 12.5,
+      successSnapshots: 10,
+      failedSnapshots: 1,
+      languages: ["JavaScript", "Python"],
+      status: "ok",
+    };
+    const res = await health({ env: makeEnv({ "health.json": data }) });
+    assert.equal(res.status, 200);
   });
 });

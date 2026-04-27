@@ -66,3 +66,6 @@
 - Table view toggle: Cards/Table switch on trending and archive pages, compact table shows rank/name/lang/stars/today/forks, preference persisted in localStorage
 - Sticky controls: filter/sort bar stays fixed at top when scrolling, uses page background color, z-index 50, disabled in print
 - Most improved section: analytics page shows top 10 repos by star growth (firstStars→latestStars) with proportional green bars and delta counts
+- URL hash sync: filter/sort/date/period/language changes update the hash in real-time, enabling browser back/forward navigation with suppressed re-render on self-initiated changes
+- Scraper health dashboard: orchestrator uploads health.json with scrape metadata, /api/health endpoint serves it, analytics page shows last scrape time/duration/success/fail/languages in a grid, 2 tests
+- Health alerts: dismissible banner at top of page when scraper hasn't run in >24h (orange warning) or >48h (red error), fetches /api/health on init

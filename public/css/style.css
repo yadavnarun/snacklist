@@ -900,6 +900,68 @@ select:focus, input[type="date"]:focus {
   text-align: right;
 }
 
+.health-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: var(--radius);
+  margin-bottom: 16px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.health-alert-warn {
+  background: color-mix(in srgb, var(--orange, #e8890c) 12%, transparent);
+  border: 1px solid var(--orange, #e8890c);
+  color: var(--orange, #e8890c);
+}
+.health-alert-error {
+  background: color-mix(in srgb, var(--red, #e53e3e) 12%, transparent);
+  border: 1px solid var(--red, #e53e3e);
+  color: var(--red, #e53e3e);
+}
+.health-alert-close {
+  background: none;
+  border: none;
+  color: inherit;
+  font-size: 18px;
+  cursor: pointer;
+  padding: 0 4px;
+  line-height: 1;
+}
+
+.health-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+.health-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px;
+  background: var(--bg);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+}
+.health-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.health-value {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+.health-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
 .repo-history-link {
   display: block;
   font-size: 11px;

@@ -1,10 +1,11 @@
 import { scrapeAll } from "./scrape.js";
-import { uploadSnapshots } from "./upload.js";
+import { uploadSnapshots, uploadJSON } from "./upload.js";
 import { computeAnalytics } from "./compute-analytics.js";
 
 async function main() {
   const startTime = Date.now();
-  console.log(`Starting scrape at ${new Date().toISOString()}`);
+  const startISO = new Date().toISOString();
+  console.log(`Starting scrape at ${startISO}`);
 
   const result = await scrapeAll();
   console.log(`Scrape complete: ${result.snapshots.length} snapshots, ${result.languages.length} languages`);
@@ -36,6 +37,18 @@ async function main() {
 
   const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
   console.log(`Done in ${elapsed}s`);
+
+  const health = {
+    lastScrape: startISO,
+    durationSeconds: parseFloat(elapsed),
+    totalSnapshots: result.snapshots.length,
+    successSnapshots: nonEmpty.length,
+    failedSnapshots: emptySnapshots.length,
+    languages: result.languages,
+    status: "ok",
+  };
+  await uploadJSON("health.json", health);
+  console.log("Health data uploaded");
 }
 
 main().catch((err) => {

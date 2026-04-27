@@ -385,11 +385,13 @@ function setupTrendingListeners() {
   document.querySelectorAll(".toggle-btn[data-period]").forEach((btn) => {
     btn.addEventListener("click", () => {
       appState.period = btn.dataset.period;
+      syncHash();
       renderTrending();
     });
   });
   document.getElementById("lang-select")?.addEventListener("change", (e) => {
     appState.language = e.target.value;
+    syncHash();
     loadTrendingData();
   });
   document.getElementById("refresh-btn")?.addEventListener("click", () => {
@@ -715,6 +717,7 @@ async function renderArchive() {
     dateInput.value = newDate;
     document.getElementById("archive-date-label").textContent =
       formatDate(newDate);
+    syncHash({ date: newDate });
     loadArchiveData(newDate);
   }
 
@@ -729,6 +732,7 @@ async function renderArchive() {
       dateInput.value = clickedDate;
       document.getElementById("archive-date-label").textContent = formatDate(clickedDate);
       document.getElementById("archive-heatmap").innerHTML = renderHeatmap(dates, clickedDate);
+      syncHash({ date: clickedDate });
       loadArchiveData(clickedDate);
     }
   });
@@ -736,11 +740,13 @@ async function renderArchive() {
   document.querySelectorAll(".toggle-btn[data-period]").forEach((btn) => {
     btn.addEventListener("click", () => {
       appState.period = btn.dataset.period;
+      syncHash({ date: dateInput.value });
       renderArchive();
     });
   });
   document.getElementById("lang-select")?.addEventListener("change", (e) => {
     appState.language = e.target.value;
+    syncHash({ date: dateInput.value });
     loadArchiveData(dateInput.value);
   });
   document.getElementById("export-archive-csv")?.addEventListener("click", () => exportRepos(currentArchiveRepos, "csv", "archive"));
@@ -750,6 +756,7 @@ async function renderArchive() {
     document.getElementById("archive-date-label").textContent = formatDate(
       e.target.value
     );
+    syncHash({ date: e.target.value });
     loadArchiveData(e.target.value);
   });
 
@@ -890,11 +897,12 @@ async function renderAnalytics() {
   const app = document.getElementById("app");
   app.innerHTML = `<div class="loading"><div class="spinner"></div> Loading analytics...</div>`;
 
-  const [frequency, streaks, langTrends, todayData] = await Promise.all([
+  const [frequency, streaks, langTrends, todayData, health] = await Promise.all([
     fetchJSON(`${API}/analytics?type=frequency`),
     fetchJSON(`${API}/analytics?type=streaks`),
     fetchJSON(`${API}/analytics?type=language-trends`),
     fetchJSON(`${API}/trending?period=daily&lang=all`),
+    fetchJSON(`${API}/health`),
   ]);
 
   if (!frequency && !streaks && !langTrends && !todayData) {
@@ -984,6 +992,11 @@ async function renderAnalytics() {
         <div id="lang-chart">
           ${renderLanguageChart(langTrends, { ...langTrends?.colors, ...buildLangColorMap(todayData, frequency) })}
         </div>
+      </div>
+
+      <div class="analytics-card full-width">
+        <h3>Scraper Health</h3>
+        ${renderHealthDashboard(health)}
       </div>
     </div>
   `;
@@ -1113,6 +1126,39 @@ function renderNewcomers(repos) {
       </div>
     </div>
   `).join("");
+}
+
+function renderHealthDashboard(health) {
+  if (!health?.lastScrape) return `<p style="color:var(--text-muted);font-size:14px">No scraper data available yet. Health data is uploaded after each scrape run.</p>`;
+
+  const scrapeTime = new Date(health.lastScrape);
+  const hoursAgo = ((Date.now() - scrapeTime.getTime()) / 3600000).toFixed(1);
+  const statusClass = hoursAgo > 24 ? "stale-error" : hoursAgo > 13 ? "stale-warn" : "";
+
+  return `<div class="health-grid">
+    <div class="health-stat">
+      <span class="health-label">Last Scrape</span>
+      <span class="health-value ${statusClass}">${scrapeTime.toLocaleString()}</span>
+      <span class="health-sub">${hoursAgo}h ago</span>
+    </div>
+    <div class="health-stat">
+      <span class="health-label">Duration</span>
+      <span class="health-value">${health.durationSeconds}s</span>
+    </div>
+    <div class="health-stat">
+      <span class="health-label">Snapshots</span>
+      <span class="health-value">${health.successSnapshots} <span style="color:var(--green)">ok</span>${health.failedSnapshots > 0 ? ` / ${health.failedSnapshots} <span style="color:var(--red)">empty</span>` : ""}</span>
+    </div>
+    <div class="health-stat">
+      <span class="health-label">Languages Scraped</span>
+      <span class="health-value">${health.languages?.length || 0}</span>
+      <span class="health-sub">${(health.languages || []).slice(0, 8).join(", ")}${health.languages?.length > 8 ? "..." : ""}</span>
+    </div>
+    <div class="health-stat">
+      <span class="health-label">Status</span>
+      <span class="health-value" style="color:var(--green)">&#9679; ${health.status}</span>
+    </div>
+  </div>`;
 }
 
 function renderMostImproved(repos) {
@@ -1327,6 +1373,25 @@ function parseHash() {
   return { page: path.replace("/", "") || "trending", params };
 }
 
+let suppressHashChange = false;
+function syncHash(extraParams) {
+  const { page } = parseHash();
+  const params = new URLSearchParams();
+  if (appState.period !== "daily") params.set("period", appState.period);
+  if (appState.language !== "all") params.set("lang", appState.language);
+  if (extraParams) {
+    for (const [k, v] of Object.entries(extraParams)) {
+      if (v != null) params.set(k, v);
+    }
+  }
+  const qs = params.toString();
+  const newHash = `#/${page}${qs ? "?" + qs : ""}`;
+  if (location.hash !== newHash) {
+    suppressHashChange = true;
+    location.hash = newHash;
+  }
+}
+
 function showError(container, message) {
   const target = typeof container === "string" ? document.getElementById(container) : container;
   if (!target) return;
@@ -1447,10 +1512,32 @@ async function init() {
     showError("app", "Could not connect to the API. Please refresh the page.");
     return;
   }
-  window.addEventListener("hashchange", route);
+  window.addEventListener("hashchange", () => {
+    if (suppressHashChange) { suppressHashChange = false; return; }
+    route();
+  });
   document.addEventListener("keydown", handleKeyboard);
   initBackToTop();
+  checkHealthAlert();
   route();
+}
+
+async function checkHealthAlert() {
+  try {
+    const health = await fetchJSON(`${API}/health`);
+    if (!health?.lastScrape) return;
+    const hoursAgo = (Date.now() - new Date(health.lastScrape).getTime()) / 3600000;
+    if (hoursAgo < 24) return;
+    const existing = document.getElementById("health-alert");
+    if (existing) return;
+    const severity = hoursAgo > 48 ? "error" : "warn";
+    const banner = document.createElement("div");
+    banner.id = "health-alert";
+    banner.className = `health-alert health-alert-${severity}`;
+    banner.innerHTML = `<span>Scraper hasn't run in ${Math.floor(hoursAgo)}h. Data may be stale.</span><button class="health-alert-close" aria-label="Dismiss">&times;</button>`;
+    banner.querySelector("button").addEventListener("click", () => banner.remove());
+    document.querySelector(".main")?.prepend(banner);
+  } catch {}
 }
 
 function handleKeyboard(e) {
@@ -1475,6 +1562,7 @@ function handleKeyboard(e) {
     const period = e.key === "d" ? "daily" : "weekly";
     if (appState.period !== period) {
       appState.period = period;
+      syncHash();
       route();
     }
   }
