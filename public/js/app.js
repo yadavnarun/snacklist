@@ -7,7 +7,7 @@ if (savedTheme) {
 }
 function updateThemeColor(isDark) {
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = isDark ? "#0d1117" : "#0969da";
+  if (meta) meta.content = isDark ? "#2a1f1c" : "#d4542c";
 }
 updateThemeColor(document.documentElement.getAttribute("data-theme") === "dark");
 if (localStorage.getItem("cb-mode") === "true") document.documentElement.setAttribute("data-cb", "true");
@@ -1986,6 +1986,7 @@ async function renderBookmarks() {
         ${bookmarks.length} watched repo${bookmarks.length !== 1 ? "s" : ""}${trendingCount > 0 ? ` &middot; <span style="color:var(--green)">${trendingCount} trending now</span>` : ""}
       </span>
       <span style="flex:1"></span>
+      <input type="text" id="bookmark-filter" placeholder="Filter bookmarks…" style="padding:5px 10px;border:1px solid var(--border);border-radius:var(--radius,6px);font-size:13px;background:var(--surface);color:var(--text);width:160px">
       <select id="bookmark-sort">
         <option value="trending"${savedSort === "trending" ? " selected" : ""}>Trending first</option>
         <option value="name"${savedSort === "name" ? " selected" : ""}>Name</option>
@@ -2044,6 +2045,17 @@ async function renderBookmarks() {
     reader.readAsText(file);
   });
 
+  function applyBookmarkFilter() {
+    const q = (document.getElementById("bookmark-filter")?.value || "").toLowerCase().trim();
+    const list = app.querySelector(".bookmarks-list");
+    if (!list) return;
+    list.querySelectorAll(".bookmark-row").forEach((row, i) => {
+      const r = rows[i];
+      if (!r) return;
+      row.style.display = !q || r.name.toLowerCase().includes(q) || r.language.toLowerCase().includes(q) ? "" : "none";
+    });
+  }
+
   document.getElementById("bookmark-sort")?.addEventListener("change", (e) => {
     localStorage.setItem("bookmark-sort", e.target.value);
     const list = app.querySelector(".bookmarks-list");
@@ -2065,7 +2077,10 @@ async function renderBookmarks() {
         <button class="bookmark-btn" data-repo="${escapeHtml(r.name)}">★ Unwatch</button>
       </div>
     `).join("");
+    applyBookmarkFilter();
   });
+
+  document.getElementById("bookmark-filter")?.addEventListener("input", applyBookmarkFilter);
 }
 
 async function renderNotFound() {

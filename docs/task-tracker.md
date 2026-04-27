@@ -6,5 +6,6 @@ Read ONLY this file before each iteration. Check done-tasks.md only if unsure wh
 ## TBD
 
 - Repo card star sparkline tooltip: show exact star count on hover over sparkline points
-- Bookmark search/filter: inline text filter on bookmarks page to quickly find watched repos
 - Trending page mini-stats: show total stars gained and average stars per repo in the summary area
+- Design polish pass 2: audit remaining hardcoded inline styles in app.js for font-family/spacing consistency
+- Bookmark filter keyboard shortcut: focus bookmark filter input with f key when on bookmarks page
