@@ -1010,6 +1010,17 @@ select:focus, input[type="date"]:focus {
   border-color: var(--text-muted);
 }
 
+.lang-chip {
+  cursor: pointer;
+  border-radius: 3px;
+  padding: 0 4px;
+  transition: background 0.15s;
+}
+.lang-chip:hover {
+  background: var(--accent-light);
+  color: var(--accent);
+}
+
 .contributor-list { display: flex; flex-direction: column; gap: 6px; }
 .contributor-row {
   display: flex;

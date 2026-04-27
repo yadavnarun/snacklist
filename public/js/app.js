@@ -188,6 +188,10 @@ function updateStats() {
   }
 }
 
+function langToSlug(lang) {
+  return lang.toLowerCase().replace(/[#+]/g, (c) => c === "#" ? "%23" : c === "+" ? "%2B" : c).replace(/\s+/g, "-");
+}
+
 function buildLanguageSelect(selected) {
   const langs = appState.index?.languages || [];
   let html = `<select id="lang-select"><option value="all">All Languages</option>`;
@@ -393,7 +397,7 @@ function renderRepoCard(repo) {
         <div class="repo-name"><a href="${escapeHtml(repo.url)}" target="_blank" rel="noopener">${escapeHtml(repo.name)}</a>${isBookmarked(repo.name) ? '<span class="bookmark-badge">WATCHING</span>' : ""}${repo.isNew ? '<span class="new-badge">NEW</span>' : ""}${repo.risingFast ? '<span class="rising-badge">RISING</span>' : ""}</div>
         ${repo.description ? `<div class="repo-desc">${escapeHtml(repo.description)}</div>` : ""}
         <div class="repo-meta">
-          ${repo.language ? `<span>${langDot} ${escapeHtml(repo.language)}</span>` : ""}
+          ${repo.language ? `<span class="lang-chip" data-lang="${escapeHtml(repo.language)}">${langDot} ${escapeHtml(repo.language)}</span>` : ""}
           <span>&#9733; ${formatNum(repo.stars)}</span>
           ${repo.starGrowth ? `<span class="star-growth ${repo.starGrowth > 0 ? "up" : "down"}" title="Star change since first archived">${repo.starGrowth > 0 ? "+" : ""}${formatNum(repo.starGrowth)}</span>` : ""}
           <span>&#9741; ${formatNum(repo.forks)}</span>
@@ -593,6 +597,33 @@ async function loadTrendingData() {
   `;
   renderPagedList(currentRepos, document.getElementById("repo-cards"));
   initWhatsHotToggle();
+  notifyBookmarkedTrending(currentRepos);
+}
+
+function notifyBookmarkedTrending(repos) {
+  const bookmarks = getBookmarks();
+  if (!bookmarks.length) return;
+  const trending = repos.filter((r) => bookmarks.includes(r.name));
+  if (!trending.length) return;
+  if (!("Notification" in window)) return;
+  if (Notification.permission === "denied") return;
+
+  const lastNotified = localStorage.getItem("last-bookmark-notify");
+  const today = new Date().toISOString().split("T")[0];
+  if (lastNotified === today) return;
+
+  const show = () => {
+    const names = trending.map((r) => r.name).slice(0, 5);
+    new Notification("Watched repos trending!", {
+      body: names.join(", ") + (trending.length > 5 ? ` +${trending.length - 5} more` : ""),
+      icon: "/icons/icon-192.svg",
+      tag: "bookmark-alert",
+    });
+    localStorage.setItem("last-bookmark-notify", today);
+  };
+
+  if (Notification.permission === "granted") show();
+  else Notification.requestPermission().then((p) => { if (p === "granted") show(); });
 }
 
 async function loadComparePeriods() {
@@ -986,12 +1017,29 @@ async function renderArchive() {
         &middot; ${shared.length} shared &middot;
         <span style="color:var(--green)">+${onlyA.length} only in ${dateA}</span> &middot;
         <span style="color:var(--red)">+${onlyB.length} only in ${dateB}</span>
+        <button class="btn-small" id="export-diff-csv" style="margin-left:auto">Export CSV</button>
       </div>
       ${shared.length > 0 ? `<h4 style="font-size:14px;color:var(--text-secondary);margin:12px 0 8px">Shared (${shared.length})</h4>${shared.map(renderRepoCard).join("")}` : ""}
       ${onlyA.length > 0 ? `<h4 style="font-size:14px;color:var(--green);margin:12px 0 8px">Only on ${formatDate(dateA)} (${onlyA.length})</h4>${onlyA.map(renderRepoCard).join("")}` : ""}
       ${onlyB.length > 0 ? `<h4 style="font-size:14px;color:var(--red);margin:12px 0 8px">Only on ${formatDate(dateB)} (${onlyB.length})</h4>${onlyB.map(renderRepoCard).join("")}` : ""}
       ${reposA.length === 0 && reposB.length === 0 ? '<div class="empty-state"><h3>No data for either date</h3></div>' : ""}
     `;
+
+    document.getElementById("export-diff-csv")?.addEventListener("click", () => {
+      const csvEsc = (v) => `"${String(v || "").replace(/"/g, '""')}"`;
+      const header = "Category,Name,Language,Stars,Today Stars,Rank";
+      const rows = [header];
+      for (const r of shared) rows.push(`Shared,${csvEsc(r.name)},${csvEsc(r.language)},${r.stars},${r.todayStars || 0},${r.rank}`);
+      for (const r of onlyA) rows.push(`Only ${dateA},${csvEsc(r.name)},${csvEsc(r.language)},${r.stars},${r.todayStars || 0},${r.rank}`);
+      for (const r of onlyB) rows.push(`Only ${dateB},${csvEsc(r.name)},${csvEsc(r.language)},${r.stars},${r.todayStars || 0},${r.rank}`);
+      const blob = new Blob([rows.join("\n")], { type: "text/csv" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `diff-${dateA}-vs-${dateB}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
   }
 
   let touchStartX = 0;
@@ -1804,6 +1852,20 @@ function initBackToTop() {
 
 function initCardExpand() {
   document.getElementById("app").addEventListener("click", (e) => {
+    const langChip = e.target.closest(".lang-chip[data-lang]");
+    if (langChip) {
+      const lang = langChip.dataset.lang;
+      const { page } = parseHash();
+      if (page === "" || page === "trending") {
+        const slug = langToSlug(lang);
+        appState.language = slug;
+        const select = document.getElementById("lang-select");
+        if (select) select.value = slug;
+        syncHash();
+        loadTrendingData();
+      }
+      return;
+    }
     const bmBtn = e.target.closest(".bookmark-btn");
     if (bmBtn) {
       const name = bmBtn.dataset.repo;

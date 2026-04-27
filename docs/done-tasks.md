@@ -76,3 +76,6 @@
 - Dark mode auto-detect: sets data-theme from system prefers-color-scheme on initial load, listens for system theme changes, manual toggle overrides and persists to localStorage
 - Repo bookmarks: Watch/Unwatch button in expandable card panel, WATCHING badge on bookmarked repos, localStorage-backed, delegated click handler with live DOM updates
 - Contributor leaderboard: analytics page section showing top 20 contributors from today's trending data, ranked by repo count, with avatars, GitHub links, and proportional frequency bars
+- Archive diff export: Export CSV button in archive comparison view, outputs shared/only-in-A/only-in-B repos with category, name, language, stars, today stars, rank
+- Bookmark notifications: browser Notification API alerts once per day when watched repos are trending, permission prompt on first trigger, icon and tag for dedup
+- Language filter chip: clickable language on repo cards sets the trending language filter, updates select and hash, re-fetches data; langToSlug utility added to app.js
