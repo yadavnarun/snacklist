@@ -163,16 +163,6 @@ async function fetchJSON(url, retries = 1) {
   }
 }
 
-function timeAgo(dateStr) {
-  if (!dateStr) return "never";
-  const diff = Date.now() - new Date(dateStr).getTime();
-  const hours = Math.floor(diff / 3600000);
-  const mins = Math.floor(diff / 60000);
-  if (mins < 60) return `${mins}m ago`;
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.floor(hours / 24)}d ago`;
-}
-
 function formatNum(n) {
   if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, "") + "k";
   return String(n);
@@ -1853,17 +1843,17 @@ function renderLanguageChart(langTrends, colorMap) {
   const segments = top.map(([lang, count]) => {
     const pct = count / total;
     const dashLen = pct * circumference;
-    const color = lang === "Other" ? "#888" : langColor(lang, colorMap);
+    const color = lang === "Other" ? "oklch(0.55 0.01 25)" : langColor(lang, colorMap);
     const seg = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${escapeHtml(color)}" stroke-width="${strokeWidth}" stroke-dasharray="${dashLen} ${circumference - dashLen}" stroke-dashoffset="${-offset}" transform="rotate(-90 ${cx} ${cy})" />`;
     offset += dashLen;
     return seg;
   });
 
-  const svg = `<svg viewBox="0 0 200 200" width="200" height="200" style="display:block;margin:0 auto">${segments.join("")}<text x="${cx}" y="${cy - 6}" text-anchor="middle" fill="var(--text-primary)" font-size="18" font-weight="700">${sorted.length}</text><text x="${cx}" y="${cy + 12}" text-anchor="middle" fill="var(--text-muted)" font-size="11">languages</text></svg>`;
+  const svg = `<svg viewBox="0 0 200 200" width="200" height="200" style="display:block;margin:0 auto">${segments.join("")}<text x="${cx}" y="${cy - 6}" text-anchor="middle" fill="var(--text)" font-size="18" font-weight="700">${sorted.length}</text><text x="${cx}" y="${cy + 12}" text-anchor="middle" fill="var(--text-muted)" font-size="11">languages</text></svg>`;
 
   const legend = top.map(([lang, count]) => {
     const pct = ((count / total) * 100).toFixed(1);
-    const color = lang === "Other" ? "#888" : langColor(lang, colorMap);
+    const color = lang === "Other" ? "oklch(0.55 0.01 25)" : langColor(lang, colorMap);
     const spark = renderLangSparkline(langTrends.trends[lang] || [], color);
     return `<div style="display:flex;align-items:center;gap:8px;padding:4px 0"><span style="width:10px;height:10px;border-radius:50%;background:${escapeHtml(color)};flex-shrink:0"></span><span style="flex:1;font-size:13px">${escapeHtml(lang)}</span>${spark}<span style="font-size:12px;color:var(--text-muted)">${pct}%</span><span style="font-size:13px;font-weight:600;min-width:30px;text-align:right">${count}</span></div>`;
   }).join("");
@@ -1871,7 +1861,7 @@ function renderLanguageChart(langTrends, colorMap) {
   const maxCount = top[0]?.[1] || 1;
   const bars = top.map(([lang, count]) => {
     const pct = ((count / maxCount) * 100).toFixed(1);
-    const color = lang === "Other" ? "#888" : langColor(lang, colorMap);
+    const color = lang === "Other" ? "oklch(0.55 0.01 25)" : langColor(lang, colorMap);
     return `<div class="lang-bar-row">
       <span class="lang-bar-label">${escapeHtml(lang)}</span>
       <div class="lang-bar-track"><div class="lang-bar-fill" style="width:${pct}%;background:${escapeHtml(color)}"></div></div>
@@ -2129,9 +2119,10 @@ function showError(container, message) {
     <div class="empty-state" style="border:1px solid var(--red);border-radius:var(--radius);padding:24px;margin:16px 0">
       <h3 style="color:var(--red);font-family:var(--font-display)">Something went wrong</h3>
       <p>${escapeHtml(message)}</p>
-      <button onclick="route()" style="margin-top:12px;padding:6px 16px;border-radius:6px;border:1px solid var(--border);background:var(--bg-card);color:var(--text);cursor:pointer">Try again</button>
+      <button id="error-retry" style="margin-top:12px;padding:6px 16px;border-radius:6px;border:1px solid var(--border);background:var(--bg-card);color:var(--text);cursor:pointer">Try again</button>
     </div>
   `;
+  target.querySelector("#error-retry")?.addEventListener("click", () => route());
 }
 
 function route() {
@@ -2164,6 +2155,8 @@ function route() {
     render()
       .then(() => {
         app.classList.remove("page-fade-out");
+        app.classList.add("page-enter");
+        setTimeout(() => app.classList.remove("page-enter"), 400);
         const saved = scrollPositions.get(currentHash);
         if (saved != null) requestAnimationFrame(() => window.scrollTo(0, saved));
         else window.scrollTo(0, 0);

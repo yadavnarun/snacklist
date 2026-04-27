@@ -132,14 +132,22 @@
   --orange: oklch(0.65 0.15 85);
   --orange-bg: oklch(0.94 0.04 85);
 }
-[data-cb="true"][data-theme="dark"],
-@media (prefers-color-scheme: dark) { [data-cb="true"]:not([data-theme="light"]) {
+[data-cb="true"][data-theme="dark"] {
   --green: oklch(0.7 0.1 230);
   --green-bg: oklch(0.2 0.04 230);
   --red: oklch(0.7 0.14 85);
   --orange: oklch(0.82 0.12 100);
   --orange-bg: oklch(0.24 0.04 85);
-} }
+}
+@media (prefers-color-scheme: dark) {
+  [data-cb="true"]:not([data-theme="light"]) {
+    --green: oklch(0.7 0.1 230);
+    --green-bg: oklch(0.2 0.04 230);
+    --red: oklch(0.7 0.14 85);
+    --orange: oklch(0.82 0.12 100);
+    --orange-bg: oklch(0.24 0.04 85);
+  }
+}
 
 body {
   font-family: var(--font-body);
@@ -151,6 +159,7 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.01em; }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
@@ -849,15 +858,15 @@ select:focus, input[type="date"]:focus {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
-.repo-card, .highlight-card, .analytics-card, .bookmark-row, .hot-card {
+.page-enter .repo-card, .page-enter .highlight-card, .page-enter .analytics-card, .page-enter .bookmark-row, .page-enter .hot-card {
   animation: enter-up 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
-.repo-list .repo-card:nth-child(1) { animation-delay: 0ms; }
-.repo-list .repo-card:nth-child(2) { animation-delay: 30ms; }
-.repo-list .repo-card:nth-child(3) { animation-delay: 60ms; }
-.repo-list .repo-card:nth-child(4) { animation-delay: 90ms; }
-.repo-list .repo-card:nth-child(5) { animation-delay: 120ms; }
-.repo-list .repo-card:nth-child(n+6) { animation-delay: 150ms; }
+.page-enter .repo-list .repo-card:nth-child(1) { animation-delay: 0ms; }
+.page-enter .repo-list .repo-card:nth-child(2) { animation-delay: 30ms; }
+.page-enter .repo-list .repo-card:nth-child(3) { animation-delay: 60ms; }
+.page-enter .repo-list .repo-card:nth-child(4) { animation-delay: 90ms; }
+.page-enter .repo-list .repo-card:nth-child(5) { animation-delay: 120ms; }
+.page-enter .repo-list .repo-card:nth-child(n+6) { animation-delay: 150ms; }
 .skeleton-card {
   pointer-events: none;
   display: flex;
@@ -1457,7 +1466,7 @@ select:focus, input[type="date"]:focus {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 200;
+  z-index: 300;
 }
 .modal-content {
   background: var(--surface);
@@ -1507,7 +1516,7 @@ kbd {
 
 @media print {
   body { background: #fff; color: #000; }
-  .header, .bottom-nav, .back-to-top, .skip-link,
+  .header, .stats-bar, .bottom-nav, .back-to-top, .skip-link,
   .search-box, #global-search, #search-results,
   .refresh-btn, .export-group, .share-btn,
   .compare-bar, #compare-toggle, .modal-overlay,
