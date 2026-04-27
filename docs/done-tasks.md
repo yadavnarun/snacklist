@@ -129,3 +129,5 @@
 - Bookmark export reminder: floating hint appears on bookmarks page when 10+ bookmarks exist and no export has been done, dismisses on click or auto-fades after 8s, export button sets "exported" flag
 - Analytics language trend lines: multi-line SVG chart showing top 5 languages by repo count over time (90d), colored lines with legend, responsive viewBox, x/y axis labels
 - Frontend misalignment fix pass: replaced ~40 inline styles with CSS classes across repo detail, bookmarks, analytics, archive comparison pages; added missing CSS for .lang-trend-chart, .repo-lang, .table-row:hover, .donut-layout; fixed mobile controls column stretch, compare-summary class conflict, bookmark filter styling; SW cache bumped to v3
+- Frontend fix pass 2: replaced remaining inline styles with CSS classes (expand section, search dropdown, compare cards, frequency list, analytics, error boundary, modal); inline styles reduced from 65 to 31
+- Trending page repo count in controls: "25 of 50 repos" counter in controls bar, updates on sort/filter/load, shows filtered vs total count

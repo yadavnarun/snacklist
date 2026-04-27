@@ -515,6 +515,7 @@ async function renderTrending() {
       <div class="search-box">
         <input type="text" id="search-input" placeholder="Filter repos..." autocomplete="off">
       </div>
+      <span id="repo-counter" class="repo-counter"></span>
       ${buildExportMenu("export-trending")}
       ${buildViewToggle()}
       ${buildShareButton()}
@@ -571,6 +572,16 @@ function buildSortSelect(id = "sort-select", storageKey = "trending-sort") {
   return `<select id="${id}">${opts.map(([v, l]) => `<option value="${v}"${v === saved ? " selected" : ""}>${l}</option>`).join("")}</select>`;
 }
 
+function updateRepoCounter(shownCount, totalCount) {
+  const el = document.getElementById("repo-counter");
+  if (!el) return;
+  if (shownCount < totalCount) {
+    el.textContent = `${shownCount} of ${totalCount} repos`;
+  } else {
+    el.textContent = `${totalCount} repos`;
+  }
+}
+
 function sortRepos(sortBy) {
   const sorted = [...currentRepos];
   switch (sortBy) {
@@ -588,12 +599,14 @@ function sortRepos(sortBy) {
   }
   const container = document.getElementById("repo-cards") || document.getElementById("repo-list");
   renderPagedList(sorted, container);
+  updateRepoCounter(sorted.length, currentRepos.length);
 }
 
 function filterRepos(query) {
   const container = document.getElementById("repo-cards") || document.getElementById("repo-list");
   if (!query.trim()) {
     renderPagedList(currentRepos, container);
+    updateRepoCounter(currentRepos.length, currentRepos.length);
     return;
   }
   const q = query.toLowerCase();
@@ -605,9 +618,11 @@ function filterRepos(query) {
   );
   if (filtered.length === 0) {
     container.innerHTML = `<div class="empty-state"><h3>No matches for "${escapeHtml(query)}"</h3></div>`;
+    updateRepoCounter(0, currentRepos.length);
     return;
   }
   renderPagedList(filtered, container);
+  updateRepoCounter(filtered.length, currentRepos.length);
 }
 
 async function loadTrendingData() {
@@ -674,7 +689,10 @@ async function loadTrendingData() {
   `;
   const savedSort = localStorage.getItem("trending-sort") || "rank";
   if (savedSort !== "rank") sortRepos(savedSort);
-  else renderPagedList(currentRepos, document.getElementById("repo-cards"));
+  else {
+    renderPagedList(currentRepos, document.getElementById("repo-cards"));
+    updateRepoCounter(currentRepos.length, currentRepos.length);
+  }
   initWhatsHotToggle();
   notifyBookmarkedTrending(currentRepos);
 }
@@ -701,7 +719,7 @@ function renderLangMiniBar(repos) {
     const color = safe || `hsl(${[...lang].reduce((h, c) => h + c.charCodeAt(0), 0) % 360}, 55%, 55%)`;
     return `<span class="mini-bar-label"><span class="lang-dot" style="background:${color}"></span>${escapeHtml(lang)}</span>`;
   }).join("");
-  return `<div class="mini-bar-wrap"><div class="mini-bar">${segments}</div><div class="mini-bar-legend">${legend}${sorted.length > 8 ? `<span class="mini-bar-label" style="color:var(--text-muted)">+${sorted.length - 8} more</span>` : ""}</div></div>`;
+  return `<div class="mini-bar-wrap"><div class="mini-bar">${segments}</div><div class="mini-bar-legend">${legend}${sorted.length > 8 ? `<span class="mini-bar-label text-muted">+${sorted.length - 8} more</span>` : ""}</div></div>`;
 }
 
 function buildTrendingSummary(repos, newCount) {

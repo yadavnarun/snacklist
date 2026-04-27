@@ -471,6 +471,12 @@ select:focus, input[type="date"]:focus {
   flex-wrap: wrap;
 }
 
+.repo-counter {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .freshness {
   margin-left: auto;
   display: flex;
