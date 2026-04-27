@@ -5,6 +5,6 @@ Read ONLY this file before each iteration. Check done-tasks.md only if unsure wh
 
 ## TBD
 
-- Color-blind friendly mode: alternative color palette toggle for accessibility
-- Repo card timestamp: show relative time (e.g. "2h ago") for today's snapshot fetch time
-- Analytics page loading skeleton: skeleton placeholders for analytics sections while data loads
+- Repo card star sparkline tooltip: show exact star count on hover over sparkline points
+- Double-click repo card to open GitHub: quick access without expanding card first
+- Bookmark sort options: sort bookmarks by name, trending frequency, or last seen date

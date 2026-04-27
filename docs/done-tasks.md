@@ -103,3 +103,6 @@
 - Trending page repo count badge in nav: nav-badge pill on Trending link shows total repo count after data loads, reuses nav-badge styling from bookmarks
 - Keyboard shortcut indicator on search input: kbd-styled "/" hint inside search box, positioned absolute right, hides on focus-within, pointer-events:none
 - Loading skeleton cards: pulsing placeholder repo cards shown while trending/archive data loads, replaces plain spinner, skeleton-pulse animation with opacity cycling
+- Snapshot relative timestamp: timeAgo() utility shows "2h ago" style time on trending page ("Snapshot 3h ago") and archive page ("Captured ... (5h ago)") using fetchedAt from API data
+- Analytics page loading skeleton: 4-card highlight grid + 3 section blocks with pulsing animation while analytics data loads, replaces plain spinner
+- Color-blind friendly mode: CB toggle button in header, data-cb attribute swaps green/red to blue/orange (deuteranopia-friendly), works in both light and dark themes, persisted in localStorage

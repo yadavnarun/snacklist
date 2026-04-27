@@ -10,6 +10,7 @@ function updateThemeColor(isDark) {
   if (meta) meta.content = isDark ? "#0d1117" : "#0969da";
 }
 updateThemeColor(document.documentElement.getAttribute("data-theme") === "dark");
+if (localStorage.getItem("cb-mode") === "true") document.documentElement.setAttribute("data-cb", "true");
 
 function initThemeToggle() {
   const btn = document.getElementById("theme-toggle");
@@ -30,6 +31,24 @@ function initThemeToggle() {
     if (!localStorage.getItem("theme")) {
       document.documentElement.setAttribute("data-theme", e.matches ? "dark" : "light");
       update();
+    }
+  });
+}
+
+function initCBToggle() {
+  const btn = document.getElementById("cb-toggle");
+  if (!btn) return;
+  if (localStorage.getItem("cb-mode") === "true") {
+    document.documentElement.setAttribute("data-cb", "true");
+  }
+  btn.addEventListener("click", () => {
+    const active = document.documentElement.getAttribute("data-cb") === "true";
+    if (active) {
+      document.documentElement.removeAttribute("data-cb");
+      localStorage.removeItem("cb-mode");
+    } else {
+      document.documentElement.setAttribute("data-cb", "true");
+      localStorage.setItem("cb-mode", "true");
     }
   });
 }
@@ -166,6 +185,19 @@ function formatDate(dateStr) {
     day: "numeric",
     year: "numeric",
   });
+}
+
+function timeAgo(isoStr) {
+  if (!isoStr) return "";
+  const diff = Date.now() - new Date(isoStr).getTime();
+  if (diff < 0) return "just now";
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  return `${days}d ago`;
 }
 
 async function loadIndex() {
@@ -639,10 +671,12 @@ async function loadTrendingData() {
 
   updateTrendingBadge(currentRepos.length);
   const newCount = currentRepos.filter((r) => r.isNew).length;
+  const fetchedAtHtml = data.fetchedAt ? `<p class="snapshot-time">Snapshot ${timeAgo(data.fetchedAt)}</p>` : "";
   container.innerHTML = `
     ${renderWhatsHot(currentRepos)}
     <p class="trending-summary">${buildTrendingSummary(currentRepos, newCount)}</p>
     ${renderLangMiniBar(currentRepos)}
+    ${fetchedAtHtml}
     <div id="repo-cards"></div>
   `;
   renderPagedList(currentRepos, document.getElementById("repo-cards"));
@@ -1249,7 +1283,7 @@ async function loadArchiveData(date) {
     ${renderLangMiniBar(data.repos)}
     ${renderRepoCountSparkline(freqData?.repos, dates, date)}
     <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px">
-      Captured ${data.fetchedAt ? new Date(data.fetchedAt).toLocaleString() : date}${diffHtml}
+      Captured ${data.fetchedAt ? `${new Date(data.fetchedAt).toLocaleString()} (${timeAgo(data.fetchedAt)})` : date}${diffHtml}
     </p>
     <div id="archive-cards"></div>
   `;
@@ -1260,7 +1294,11 @@ async function loadArchiveData(date) {
 
 async function renderAnalytics() {
   const app = document.getElementById("app");
-  app.innerHTML = `<div class="loading"><div class="spinner"></div> Loading analytics...</div>`;
+  app.innerHTML = `
+    <div class="analytics-skeleton" aria-hidden="true">
+      <div class="skeleton-highlights">${Array.from({ length: 4 }, () => '<div class="skeleton-highlight skeleton-pulse"></div>').join("")}</div>
+      ${Array.from({ length: 3 }, () => '<div class="skeleton-section"><div class="skeleton-line skeleton-pulse" style="width:25%;height:16px;margin-bottom:12px"></div><div class="skeleton-line skeleton-pulse" style="width:100%;height:120px"></div></div>').join("")}
+    </div>`;
 
   const [frequency, streaks, langTrends, todayData, health] = await Promise.all([
     fetchJSON(`${API}/analytics?type=frequency`),
@@ -2188,6 +2226,7 @@ function initCardExpand() {
 
 async function init() {
   initThemeToggle();
+  initCBToggle();
   initGlobalSearch();
   initCardExpand();
   updateBookmarkBadge();
