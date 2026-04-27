@@ -385,6 +385,13 @@ function toggleBookmark(name) {
   return idx < 0;
 }
 
+function updateTrendingBadge(count) {
+  const badge = document.getElementById("trending-badge");
+  if (!badge) return;
+  badge.textContent = count > 0 ? count : "";
+  badge.style.display = count > 0 ? "" : "none";
+}
+
 function updateBookmarkBadge() {
   const badge = document.getElementById("bookmarks-badge");
   if (!badge) return;
@@ -395,6 +402,19 @@ function updateBookmarkBadge() {
 
 function isBookmarked(name) {
   return getBookmarks().includes(name);
+}
+
+function renderSkeletonCards(count = 5) {
+  return Array.from({ length: count }, () => `
+    <div class="repo-card skeleton-card" aria-hidden="true">
+      <div class="skeleton-rank skeleton-pulse"></div>
+      <div class="repo-info">
+        <div class="skeleton-line skeleton-pulse" style="width:40%;height:14px;margin-bottom:8px"></div>
+        <div class="skeleton-line skeleton-pulse" style="width:80%;height:10px;margin-bottom:6px"></div>
+        <div class="skeleton-line skeleton-pulse" style="width:30%;height:10px"></div>
+      </div>
+    </div>
+  `).join("");
 }
 
 function renderRepoCard(repo) {
@@ -568,7 +588,7 @@ function filterRepos(query) {
 
 async function loadTrendingData() {
   const container = document.getElementById("repo-list");
-  container.innerHTML = `<div class="loading"><div class="spinner"></div> Loading...</div>`;
+  container.innerHTML = renderSkeletonCards(5);
 
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
@@ -617,6 +637,7 @@ async function loadTrendingData() {
     };
   });
 
+  updateTrendingBadge(currentRepos.length);
   const newCount = currentRepos.filter((r) => r.isNew).length;
   container.innerHTML = `
     ${renderWhatsHot(currentRepos)}
@@ -1171,7 +1192,7 @@ function renderRepoCountSparkline(freqRepos, availDates, currentDate) {
 
 async function loadArchiveData(date) {
   const container = document.getElementById("repo-list");
-  container.innerHTML = `<div class="loading"><div class="spinner"></div> Loading...</div>`;
+  container.innerHTML = renderSkeletonCards(5);
 
   const dates = appState.index?.availableDates || [];
   const idx = dates.indexOf(date);

@@ -100,3 +100,6 @@
 - Focus trap in modal: Tab/Shift+Tab cycles within shortcut modal, auto-focus on open, Close button, role=dialog aria-modal=true
 - Repo card hover sparkline: 120x20 trending activity sparkline appears on card hover/kb-focus, freqDates passed from analytics data, fades in with opacity transition
 - Archive page repo count sparkline: 200x32 SVG mini chart showing repo count per day over last 30 archived days, blue dot highlights current date, frequency data fetched alongside archive data
+- Trending page repo count badge in nav: nav-badge pill on Trending link shows total repo count after data loads, reuses nav-badge styling from bookmarks
+- Keyboard shortcut indicator on search input: kbd-styled "/" hint inside search box, positioned absolute right, hides on focus-within, pointer-events:none
+- Loading skeleton cards: pulsing placeholder repo cards shown while trending/archive data loads, replaces plain spinner, skeleton-pulse animation with opacity cycling

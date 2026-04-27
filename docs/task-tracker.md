@@ -6,6 +6,5 @@ Read ONLY this file before each iteration. Check done-tasks.md only if unsure wh
 ## TBD
 
 - Color-blind friendly mode: alternative color palette toggle for accessibility
-- Trending page repo count badge in nav: show number of trending repos in the nav link
-- Keyboard shortcut indicator on search input: show "/" hint inside search box that disappears on focus
-- Archive date URL sharing: ensure archive date picker selection is included in share button link
+- Repo card timestamp: show relative time (e.g. "2h ago") for today's snapshot fetch time
+- Analytics page loading skeleton: skeleton placeholders for analytics sections while data loads

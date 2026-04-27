@@ -165,6 +165,24 @@ a:hover { text-decoration: underline; }
   box-shadow: 0 0 0 3px rgba(9,105,218,0.15);
   background: var(--surface);
 }
+.search-hint {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 11px;
+  font-family: inherit;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text-muted);
+  pointer-events: none;
+  line-height: 1.4;
+}
+.global-search:focus-within .search-hint {
+  display: none;
+}
 .search-results {
   display: none;
   position: absolute;
@@ -746,6 +764,29 @@ select:focus, input[type="date"]:focus {
   margin-right: 8px;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+.skeleton-card {
+  pointer-events: none;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.skeleton-rank {
+  width: 28px;
+  height: 14px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+.skeleton-line {
+  border-radius: 4px;
+}
+.skeleton-pulse {
+  background: var(--border);
+  animation: skeleton-pulse 1.2s ease-in-out infinite;
+}
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 1; }
+}
 
 .footer {
   text-align: center;

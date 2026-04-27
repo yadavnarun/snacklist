@@ -30,13 +30,14 @@
         Trending Archive
       </a>
       <nav class="nav" aria-label="Main navigation">
-        <a href="#/" class="nav-link active" data-page="trending">Trending</a>
+        <a href="#/" class="nav-link active" data-page="trending" id="trending-nav">Trending <span class="nav-badge" id="trending-badge"></span></a>
         <a href="#/archive" class="nav-link" data-page="archive">Archive</a>
         <a href="#/analytics" class="nav-link" data-page="analytics">Analytics</a>
         <a href="#/bookmarks" class="nav-link" data-page="bookmarks" id="bookmarks-nav">Bookmarks <span class="nav-badge" id="bookmarks-badge"></span></a>
         <div class="global-search" role="search">
           <label for="global-search" class="sr-only">Search repositories</label>
-          <input type="search" id="global-search" placeholder="Search repos  /" autocomplete="off">
+          <input type="search" id="global-search" placeholder="Search repos" autocomplete="off">
+          <kbd class="search-hint" aria-hidden="true">/</kbd>
           <div class="search-results" id="search-results" role="listbox" aria-label="Search results"></div>
         </div>
         <button class="theme-toggle" id="theme-toggle" aria-label="Toggle dark mode"></button>
