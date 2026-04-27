@@ -61,3 +61,6 @@
 - Keyboard nav: j/k moves between repo cards with accent outline focus indicator, Enter opens focused repo, shortcuts added to help modal
 - Expandable repo cards: click anywhere on card to reveal full description, all contributors with GitHub links, and quick nav links; delegated click handler ignores link/button clicks
 - Rising fast badge: orange "RISING" label on repos with todayStars > 2x the average, computed dynamically per load
+- Archive day stats: summary bar showing total stars, daily star delta, and repo count above the archive repo list
+- Language bar chart: horizontal bars below the donut chart showing top languages by repo count with proportional fill and animated width transitions
+- Table view toggle: Cards/Table switch on trending and archive pages, compact table shows rank/name/lang/stars/today/forks, preference persisted in localStorage

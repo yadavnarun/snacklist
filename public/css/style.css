@@ -393,6 +393,54 @@ select:focus, input[type="date"]:focus {
   color: var(--text-secondary);
   margin-bottom: 16px;
 }
+.archive-stats {
+  display: flex;
+  gap: 16px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.view-toggle {
+  display: flex;
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.view-toggle .toggle-btn {
+  border: none;
+  border-radius: 0;
+  font-size: 12px;
+  padding: 5px 10px;
+}
+.view-toggle .toggle-btn:first-child { border-right: 1px solid var(--border); }
+.repo-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.repo-table th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 6px 10px;
+  border-bottom: 2px solid var(--border);
+  white-space: nowrap;
+}
+.repo-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.repo-table a { color: var(--accent); text-decoration: none; }
+.repo-table a:hover { text-decoration: underline; }
+.table-rank { color: var(--text-muted); font-weight: 600; width: 30px; }
 .repo-list { display: flex; flex-direction: column; gap: 1px; }
 .repo-card {
   background: var(--surface);
@@ -770,6 +818,45 @@ select:focus, input[type="date"]:focus {
 .lang-sparkline {
   flex-shrink: 0;
   vertical-align: middle;
+}
+
+.lang-bar-chart {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lang-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lang-bar-label {
+  font-size: 12px;
+  min-width: 90px;
+  text-align: right;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lang-bar-track {
+  flex: 1;
+  height: 16px;
+  background: var(--border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.lang-bar-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.3s ease;
+}
+.lang-bar-count {
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 30px;
+  color: var(--text);
 }
 
 .repo-history-link {

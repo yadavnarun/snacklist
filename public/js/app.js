@@ -362,6 +362,7 @@ async function renderTrending() {
         <input type="text" id="search-input" placeholder="Filter repos..." autocomplete="off">
       </div>
       ${buildExportMenu("export-trending")}
+      ${buildViewToggle()}
       ${buildShareButton()}
       <div class="freshness">
         <span class="freshness-dot ${freshClass}"></span>
@@ -552,13 +553,52 @@ function toggleWhatsHot() {
 
 const PAGE_SIZE = 25;
 
+function renderRepoTableRow(repo) {
+  const safeColor = sanitizeColor(repo.languageColor);
+  const dot = safeColor ? `<span class="lang-dot" style="background:${safeColor}"></span> ` : "";
+  return `<tr class="table-row">
+    <td class="table-rank">${repo.rank}</td>
+    <td><a href="${escapeHtml(repo.url)}" target="_blank" rel="noopener">${escapeHtml(repo.name)}</a>${repo.isNew ? ' <span class="new-badge">NEW</span>' : ""}${repo.risingFast ? ' <span class="rising-badge">RISING</span>' : ""}</td>
+    <td>${dot}${repo.language ? escapeHtml(repo.language) : ""}</td>
+    <td style="text-align:right">${formatNum(repo.stars)}</td>
+    <td style="text-align:right">${repo.todayStars ? formatNum(repo.todayStars) : ""}</td>
+    <td style="text-align:right">${repo.forks ? formatNum(repo.forks) : ""}</td>
+  </tr>`;
+}
+
+function getViewMode() {
+  return localStorage.getItem("view-mode") || "cards";
+}
+
+function buildViewToggle() {
+  const mode = getViewMode();
+  return `<div class="view-toggle">
+    <button class="toggle-btn ${mode === "cards" ? "active" : ""}" data-view="cards" title="Card view">Cards</button>
+    <button class="toggle-btn ${mode === "table" ? "active" : ""}" data-view="table" title="Table view">Table</button>
+  </div>`;
+}
+
 function renderPagedList(repos, container) {
+  const mode = getViewMode();
   let shown = 0;
+
   function showMore() {
     const batch = repos.slice(shown, shown + PAGE_SIZE);
     const existingBtn = container.querySelector(".load-more-btn");
     if (existingBtn) existingBtn.remove();
-    container.insertAdjacentHTML("beforeend", batch.map(renderRepoCard).join(""));
+
+    if (mode === "table") {
+      let table = container.querySelector(".repo-table");
+      if (!table) {
+        container.insertAdjacentHTML("beforeend",
+          `<table class="repo-table"><thead><tr><th>#</th><th>Repo</th><th>Lang</th><th style="text-align:right">Stars</th><th style="text-align:right">Today</th><th style="text-align:right">Forks</th></tr></thead><tbody></tbody></table>`);
+        table = container.querySelector(".repo-table");
+      }
+      table.querySelector("tbody").insertAdjacentHTML("beforeend", batch.map(renderRepoTableRow).join(""));
+    } else {
+      container.insertAdjacentHTML("beforeend", batch.map(renderRepoCard).join(""));
+    }
+
     shown += batch.length;
     if (shown < repos.length) {
       container.insertAdjacentHTML("beforeend",
@@ -637,6 +677,7 @@ async function renderArchive() {
       </div>
       ${buildLanguageSelect(appState.language)}
       ${buildExportMenu("export-archive")}
+      ${buildViewToggle()}
       ${buildShareButton()}
       <button class="toggle-btn" id="compare-toggle">Compare</button>
     </div>
@@ -826,9 +867,17 @@ async function loadArchiveData(date) {
     : data.repos;
   currentArchiveRepos = reposWithNew;
 
+  const totalStars = data.repos.reduce((s, r) => s + (r.stars || 0), 0);
+  const totalDelta = data.repos.reduce((s, r) => s + (r.todayStars || 0), 0);
+
   container.innerHTML = `
+    <div class="archive-stats">
+      <span>&#9733; ${formatNum(totalStars)} total stars</span>
+      ${totalDelta > 0 ? `<span style="color:var(--green)">&#9650; ${formatNum(totalDelta)} today</span>` : ""}
+      <span>${data.repos.length} repos</span>
+    </div>
     <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px">
-      ${data.repos.length} repos &middot; Captured ${data.fetchedAt ? new Date(data.fetchedAt).toLocaleString() : date}${diffHtml}
+      Captured ${data.fetchedAt ? new Date(data.fetchedAt).toLocaleString() : date}${diffHtml}
     </p>
     <div id="archive-cards"></div>
   `;
@@ -1169,7 +1218,19 @@ function renderLanguageChart(langTrends, colorMap) {
     return `<div style="display:flex;align-items:center;gap:8px;padding:4px 0"><span style="width:10px;height:10px;border-radius:50%;background:${escapeHtml(color)};flex-shrink:0"></span><span style="flex:1;font-size:13px">${escapeHtml(lang)}</span>${spark}<span style="font-size:12px;color:var(--text-muted)">${pct}%</span><span style="font-size:13px;font-weight:600;min-width:30px;text-align:right">${count}</span></div>`;
   }).join("");
 
-  return `<div style="display:flex;gap:32px;align-items:center;flex-wrap:wrap"><div>${svg}</div><div style="flex:1;min-width:180px">${legend}</div></div>`;
+  const maxCount = top[0]?.[1] || 1;
+  const bars = top.map(([lang, count]) => {
+    const pct = ((count / maxCount) * 100).toFixed(1);
+    const color = lang === "Other" ? "#888" : langColor(lang, colorMap);
+    return `<div class="lang-bar-row">
+      <span class="lang-bar-label">${escapeHtml(lang)}</span>
+      <div class="lang-bar-track"><div class="lang-bar-fill" style="width:${pct}%;background:${escapeHtml(color)}"></div></div>
+      <span class="lang-bar-count">${count}</span>
+    </div>`;
+  }).join("");
+
+  return `<div style="display:flex;gap:32px;align-items:center;flex-wrap:wrap"><div>${svg}</div><div style="flex:1;min-width:180px">${legend}</div></div>
+    <div class="lang-bar-chart">${bars}</div>`;
 }
 
 // --- ROUTER ---
@@ -1328,6 +1389,13 @@ function initBackToTop() {
 
 function initCardExpand() {
   document.getElementById("app").addEventListener("click", (e) => {
+    const viewBtn = e.target.closest("[data-view]");
+    if (viewBtn) {
+      const mode = viewBtn.dataset.view;
+      localStorage.setItem("view-mode", mode);
+      route();
+      return;
+    }
     if (e.target.closest("a, button")) return;
     const card = e.target.closest(".repo-card");
     if (!card) return;
