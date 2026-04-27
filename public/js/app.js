@@ -89,7 +89,7 @@ function initGlobalSearch() {
 
 async function runGlobalSearch(q) {
   const results = document.getElementById("search-results");
-  results.innerHTML = '<div style="padding:12px;color:var(--text-muted);font-size:13px">Searching...</div>';
+  results.innerHTML = '<div class="search-status">Searching...</div>';
   results.classList.add("active");
 
   const t0 = performance.now();
@@ -97,7 +97,7 @@ async function runGlobalSearch(q) {
   const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
 
   if (!data?.results?.length) {
-    results.innerHTML = `<div style="padding:12px;color:var(--text-muted);font-size:13px">No repos found <span style="float:right;font-size:11px">${elapsed}s</span></div>`;
+    results.innerHTML = `<div class="search-status">No repos found <span class="search-timing">${elapsed}s</span></div>`;
     return;
   }
 
@@ -110,7 +110,7 @@ async function runGlobalSearch(q) {
     .slice(0, 10)
     .map(
       (r) => `
-    <a href="https://github.com/${escapeHtml(r.name)}" target="_blank" rel="noopener" role="option" class="search-result-item" style="display:block;text-decoration:none;color:inherit">
+    <a href="https://github.com/${escapeHtml(r.name)}" target="_blank" rel="noopener" role="option" class="search-result-item">
       <div class="search-result-name">${escapeHtml(r.name)}</div>
       ${r.description ? `<div class="search-result-desc">${escapeHtml(r.description)}</div>` : ""}
       <div class="search-result-meta">
@@ -122,7 +122,7 @@ async function runGlobalSearch(q) {
   `
     )
     .join("") +
-    (total > shown ? `<div style="padding:8px 14px;font-size:12px;color:var(--text-muted);text-align:center">${total - shown} more results</div>` : "");
+    (total > shown ? `<div class="search-more">${total - shown} more results</div>` : "");
 }
 let appState = {
   period: "daily",
@@ -455,7 +455,7 @@ function renderRepoCard(repo) {
   const allAvatars = (repo.builtBy || [])
     .map(
       (u) =>
-        `<a href="https://github.com/${escapeHtml(u.username)}" target="_blank" rel="noopener" title="${escapeHtml(u.username)}" style="display:inline-flex;align-items:center;gap:4px;text-decoration:none;color:var(--accent);font-size:12px"><img data-src="${escapeHtml(u.avatar)}${u.avatar.includes('?') ? '&' : '?'}s=40" alt="${escapeHtml(u.username)}" class="lazy-img" style="width:20px;height:20px;border-radius:50%"> ${escapeHtml(u.username)}</a>`
+        `<a href="https://github.com/${escapeHtml(u.username)}" target="_blank" rel="noopener" title="${escapeHtml(u.username)}" class="expand-contributor"><img data-src="${escapeHtml(u.avatar)}${u.avatar.includes('?') ? '&' : '?'}s=40" alt="${escapeHtml(u.username)}" class="lazy-img expand-contributor-img"> ${escapeHtml(u.username)}</a>`
     )
     .join("");
 
@@ -478,12 +478,12 @@ function renderRepoCard(repo) {
         ${repo.todayStars ? `&#9650; ${formatNum(repo.todayStars)}` : ""}
         <a href="#/repo?name=${encodeURIComponent(repo.name)}" class="repo-history-link" title="View trending history">History</a>
       </div>
-      <div class="repo-expand" style="display:none">
-        ${repo.description ? `<p class="text-sm text-secondary" style="margin-bottom:8px">${escapeHtml(repo.description)}</p>` : ""}
-        ${allAvatars ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px">${allAvatars}</div>` : ""}
-        <div style="display:flex;gap:12px;font-size:12px;align-items:center">
-          <a href="${escapeHtml(repo.url)}" target="_blank" rel="noopener" style="color:var(--accent)">GitHub</a>
-          <a href="#/repo?name=${encodeURIComponent(repo.name)}" style="color:var(--accent)">Trending History</a>
+      <div class="repo-expand" hidden>
+        ${repo.description ? `<p class="expand-desc">${escapeHtml(repo.description)}</p>` : ""}
+        ${allAvatars ? `<div class="expand-avatars">${allAvatars}</div>` : ""}
+        <div class="expand-actions">
+          <a href="${escapeHtml(repo.url)}" target="_blank" rel="noopener">GitHub</a>
+          <a href="#/repo?name=${encodeURIComponent(repo.name)}">Trending History</a>
           <button class="bookmark-btn" data-repo="${escapeHtml(repo.name)}">${isBookmarked(repo.name) ? "★ Unwatch" : "☆ Watch"}</button>
         </div>
       </div>
@@ -720,10 +720,10 @@ function buildTrendingSummary(repos, newCount) {
 
   const fastest = repos.reduce((a, b) => (b.todayStars || 0) > (a.todayStars || 0) ? b : a, repos[0]);
   if (fastest.todayStars > 0) {
-    parts.push(`fastest riser is <a href="#/repo?name=${encodeURIComponent(fastest.name)}" style="color:var(--accent)">${escapeHtml(fastest.name)}</a> (+${formatNum(fastest.todayStars)})`);
+    parts.push(`fastest riser is <a href="#/repo?name=${encodeURIComponent(fastest.name)}">${escapeHtml(fastest.name)}</a> (+${formatNum(fastest.todayStars)})`);
   }
 
-  if (newCount > 0) parts.push(`<span style="color:var(--green)">${newCount} new</span> since yesterday`);
+  if (newCount > 0) parts.push(`<span class="diff-added">${newCount} new</span> since yesterday`);
 
   const totalStars = repos.reduce((s, r) => s + (r.todayStars || 0), 0);
   if (totalStars > 0) {
@@ -778,12 +778,12 @@ async function loadComparePeriods() {
     const inOther = otherSet.has(r.name);
     return `<div class="repo-card compact">
       <div class="repo-rank">#${r.rank}</div>
-      <div style="flex:1;min-width:0">
+      <div class="compare-card-info">
         <a href="${escapeHtml(r.url)}" target="_blank" rel="noopener" class="repo-name">${escapeHtml(r.name)}</a>
         ${r.language ? `<span class="repo-lang">${sanitizeColor(r.languageColor) ? `<span class="lang-dot" style="background:${sanitizeColor(r.languageColor)}"></span> ` : ""}${escapeHtml(r.language)}</span>` : ""}
         ${!inOther ? `<span class="badge new-badge">UNIQUE</span>` : ""}
       </div>
-      <span class="text-sm text-muted" style="white-space:nowrap">&#9733; ${formatNum(r.stars)}${r.todayStars ? ` <span style="color:var(--green)">+${formatNum(r.todayStars)}</span>` : ""}</span>
+      <span class="compare-card-stars">&#9733; ${formatNum(r.stars)}${r.todayStars ? ` <span class="diff-added">+${formatNum(r.todayStars)}</span>` : ""}</span>
     </div>`;
   }
 
@@ -804,11 +804,11 @@ async function loadComparePeriods() {
     <div class="compare-columns">
       <div class="compare-col">
         <h3>Daily Trending</h3>
-        ${dailyRepos.length ? dailyRepos.map((r) => renderCompareCard(r, weeklyNames)).join("") : `<p style="color:var(--text-muted)">No daily data</p>`}
+        ${dailyRepos.length ? dailyRepos.map((r) => renderCompareCard(r, weeklyNames)).join("") : `<p class="text-muted">No daily data</p>`}
       </div>
       <div class="compare-col">
         <h3>Weekly Trending</h3>
-        ${weeklyRepos.length ? weeklyRepos.map((r) => renderCompareCard(r, dailyNames)).join("") : `<p style="color:var(--text-muted)">No weekly data</p>`}
+        ${weeklyRepos.length ? weeklyRepos.map((r) => renderCompareCard(r, dailyNames)).join("") : `<p class="text-muted">No weekly data</p>`}
       </div>
     </div>
   `;
@@ -1038,7 +1038,7 @@ async function renderArchive() {
       <button class="toggle-btn active" id="run-compare">Go</button>
     </div>
     <div id="archive-heatmap" class="heatmap">${renderHeatmap(dates, archiveDate)}</div>
-    <div id="archive-date-label" class="date-label">${formatDate(archiveDate)} <span style="font-weight:400;color:var(--text-muted);font-size:12px">${dates.length > 0 ? `(${dates.indexOf(archiveDate) >= 0 ? dates.length - dates.indexOf(archiveDate) : "?"} of ${dates.length} archived days)` : "(no archives yet)"}</span></div>
+    <div id="archive-date-label" class="date-label">${formatDate(archiveDate)} <span class="date-label-sub">${dates.length > 0 ? `(${dates.indexOf(archiveDate) >= 0 ? dates.length - dates.indexOf(archiveDate) : "?"} of ${dates.length} archived days)` : "(no archives yet)"}</span></div>
     <div id="repo-list" class="repo-list">
       <div class="loading"><div class="spinner"></div> Loading archive...</div>
     </div>
@@ -1407,14 +1407,14 @@ async function renderAnalytics() {
         <button class="btn-small btn-muted range-preset" data-days="90">90d</button>
         <button class="btn-small btn-muted range-preset" data-days="0">All</button>
       </span>
-      <span style="flex:1"></span>
+      <span class="controls-spacer"></span>
       <button id="export-freq-csv" class="btn-small btn-muted">Export Frequency CSV</button>
       <button id="export-streaks-csv" class="btn-small btn-muted">Export Streaks CSV</button>
     </div>
     <div class="analytics-grid">
       <div class="analytics-card full-width">
         <h3 id="freq-title">Hall of Fame — Most Frequently Trending (90d)</h3>
-        <div class="search-box" style="margin-bottom:12px">
+        <div class="search-box freq-search">
           <input type="text" id="freq-search" placeholder="Search repos..." autocomplete="off">
         </div>
         <div id="freq-list">
@@ -1818,7 +1818,7 @@ function renderHealthDashboard(health) {
     </div>
     <div class="health-stat">
       <span class="health-label">Snapshots</span>
-      <span class="health-value">${health.successSnapshots} <span style="color:var(--green)">ok</span>${health.failedSnapshots > 0 ? ` / ${health.failedSnapshots} <span style="color:var(--red)">empty</span>` : ""}</span>
+      <span class="health-value">${health.successSnapshots} <span class="diff-added">ok</span>${health.failedSnapshots > 0 ? ` / ${health.failedSnapshots} <span class="diff-removed">empty</span>` : ""}</span>
     </div>
     <div class="health-stat">
       <span class="health-label">Languages Scraped</span>
@@ -1827,7 +1827,7 @@ function renderHealthDashboard(health) {
     </div>
     <div class="health-stat">
       <span class="health-label">Status</span>
-      <span class="health-value" style="color:var(--green)">&#9679; ${health.status}</span>
+      <span class="health-value diff-added">&#9679; ${health.status}</span>
     </div>
   </div>`;
 }
@@ -1981,15 +1981,15 @@ function renderLangTrendLines(langTrends, colorMap) {
 
   const legend = top5.map((lang) => {
     const safe = sanitizeColor(colorMap[lang]) || `hsl(${[...lang].reduce((a, c) => a + c.charCodeAt(0), 0) % 360}, 55%, 55%)`;
-    return `<span style="display:inline-flex;align-items:center;gap:4px"><span class="lang-dot" style="background:${escapeHtml(safe)}"></span>${escapeHtml(lang)}</span>`;
+    return `<span class="mini-bar-label"><span class="lang-dot" style="background:${escapeHtml(safe)}"></span>${escapeHtml(lang)}</span>`;
   }).join("  ");
 
-  return `<div class="lang-trend-chart"><svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" style="max-width:100%;height:auto">${yLabels}${xLabels}${lines}</svg><div class="text-sm text-muted" style="margin-top:8px">${legend}</div></div>`;
+  return `<div class="lang-trend-chart"><svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" style="max-width:100%;height:auto">${yLabels}${xLabels}${lines}</svg><div class="lang-trend-legend">${legend}</div></div>`;
 }
 
 function renderLanguageChart(langTrends, colorMap) {
   if (!langTrends?.trends)
-    return `<p style="color:var(--text-muted)">No data</p>`;
+    return `<p class="text-muted">No data</p>`;
 
   const langTotals = {};
   for (const [lang, entries] of Object.entries(langTrends.trends)) {
@@ -2101,7 +2101,7 @@ async function renderBookmarks() {
       <div class="empty-state">
         <h3>No bookmarks yet</h3>
         <p>Watch repos by expanding a card and clicking the Watch button, or press <kbd>b</kbd> on a focused card.</p>
-        <a href="#/" class="toggle-btn active" style="display:inline-block;margin-top:12px;text-decoration:none">Browse Trending</a>
+        <a href="#/" class="toggle-btn active cta-link">Browse Trending</a>
       </div>
     `;
     return;
@@ -2143,7 +2143,7 @@ async function renderBookmarks() {
     <h2 class="page-title">Bookmarks</h2>
     <div class="controls">
       <span class="text-sm text-muted">
-        ${bookmarks.length} watched repo${bookmarks.length !== 1 ? "s" : ""}${trendingCount > 0 ? ` &middot; <span style="color:var(--green)">${trendingCount} trending now</span>` : ""}
+        ${bookmarks.length} watched repo${bookmarks.length !== 1 ? "s" : ""}${trendingCount > 0 ? ` &middot; <span class="diff-added">${trendingCount} trending now</span>` : ""}
       </span>
       <span class="controls-spacer"></span>
       <div class="search-box"><input type="text" id="bookmark-filter" placeholder="Filter bookmarks…" style="width:160px"></div>
@@ -2236,7 +2236,7 @@ async function renderBookmarks() {
     rows.sort(sortFn);
     list.innerHTML = rows.map((r) => `
       <div class="bookmark-row">
-        <div style="flex:1;min-width:0">
+        <div class="bookmark-info">
           <div>
             <a href="#/repo?name=${encodeURIComponent(r.name)}">${escapeHtml(r.name)}</a>
             ${r.isTrending ? '<span class="new-badge">TRENDING</span>' : ""}
@@ -2262,7 +2262,7 @@ async function renderNotFound() {
     <div class="not-found">
       <h2>404</h2>
       <p>Page <code>${escapeHtml(page)}</code> doesn't exist.</p>
-      <a href="#/" class="toggle-btn active" style="display:inline-block;margin-top:12px;text-decoration:none">Go to Trending</a>
+      <a href="#/" class="toggle-btn active cta-link">Go to Trending</a>
     </div>
   `;
 }
@@ -2298,10 +2298,10 @@ function showError(container, message) {
   const target = typeof container === "string" ? document.getElementById(container) : container;
   if (!target) return;
   target.innerHTML = `
-    <div class="empty-state" style="border:1px solid var(--red);border-radius:var(--radius);padding:24px;margin:16px 0">
-      <h3 style="color:var(--red)">Something went wrong</h3>
+    <div class="error-boundary">
+      <h3 class="error-title">Something went wrong</h3>
       <p>${escapeHtml(message)}</p>
-      <button id="error-retry" style="margin-top:12px;padding:6px 16px;border-radius:6px;border:1px solid var(--border);background:var(--bg-card);color:var(--text);cursor:pointer">Try again</button>
+      <button id="error-retry" class="error-retry-btn">Try again</button>
     </div>
   `;
   target.querySelector("#error-retry")?.addEventListener("click", () => route());
@@ -2445,8 +2445,8 @@ function initCardExpand() {
     if (!card) return;
     const expand = card.querySelector(".repo-expand");
     if (!expand) return;
-    const showing = expand.style.display !== "none";
-    expand.style.display = showing ? "none" : "block";
+    const showing = !expand.hidden;
+    expand.hidden = showing;
     card.classList.toggle("expanded", !showing);
   });
   document.getElementById("app").addEventListener("dblclick", (e) => {
@@ -2620,7 +2620,7 @@ function toggleShortcutModal() {
 
   overlay.innerHTML = `
     <div class="modal-content" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" tabindex="-1">
-      <h3 style="margin-bottom:16px">Keyboard Shortcuts</h3>
+      <h3 class="modal-title">Keyboard Shortcuts</h3>
       <table class="shortcut-table">
         <tr><td><kbd>/</kbd></td><td>Focus search</td></tr>
         <tr><td><kbd>?</kbd></td><td>Toggle this help</td></tr>
@@ -2634,8 +2634,8 @@ function toggleShortcutModal() {
         <tr><td><kbd>f</kbd></td><td>Filter bookmarks (bookmarks page)</td></tr>
         <tr><td><kbd>Esc</kbd></td><td>Close modal / blur search</td></tr>
       </table>
-      <p class="text-xs text-muted" style="margin-top:16px">Press <kbd>Esc</kbd> or click outside to close</p>
-      <button class="btn-small btn-muted" style="margin-top:12px" id="modal-close-btn">Close</button>
+      <p class="modal-hint">Press <kbd>Esc</kbd> or click outside to close</p>
+      <button class="btn-small btn-muted modal-close" id="modal-close-btn">Close</button>
     </div>
   `;
   document.body.appendChild(overlay);
