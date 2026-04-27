@@ -1014,6 +1014,8 @@ select:focus, input[type="date"]:focus {
   border-color: var(--text-muted);
 }
 
+.star-count[title] { cursor: help; }
+
 .mini-bar-wrap { margin-bottom: 14px; }
 .mini-bar {
   display: flex;

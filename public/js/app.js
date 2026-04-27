@@ -415,7 +415,7 @@ function renderRepoCard(repo) {
         ${repo.description ? `<div class="repo-desc">${escapeHtml(repo.description)}</div>` : ""}
         <div class="repo-meta">
           ${repo.language ? `<span class="lang-chip" data-lang="${escapeHtml(repo.language)}">${langDot} ${escapeHtml(repo.language)}</span>` : ""}
-          <span>&#9733; ${formatNum(repo.stars)}</span>
+          <span class="star-count" ${repo.firstStars != null && repo.latestStars != null ? `title="${formatNum(repo.firstStars)} → ${formatNum(repo.latestStars)}${repo.starGrowth ? ` (${repo.starGrowth > 0 ? "+" : ""}${((repo.starGrowth / repo.firstStars) * 100).toFixed(1)}%)` : ""}"` : ""}>&#9733; ${formatNum(repo.stars)}</span>
           ${repo.starGrowth ? `<span class="star-growth ${repo.starGrowth > 0 ? "up" : "down"}" title="Star change since first archived">${repo.starGrowth > 0 ? "+" : ""}${formatNum(repo.starGrowth)}</span>` : ""}
           <span>&#9741; ${formatNum(repo.forks)}</span>
         </div>
@@ -599,6 +599,8 @@ async function loadTrendingData() {
       isNew: prevData?.repos?.length > 0 && !prev,
       rankChange: prev ? prev.rank - r.rank : 0,
       starGrowth,
+      firstStars: freq?.firstStars ?? null,
+      latestStars: freq?.latestStars ?? null,
       risingFast: (r.todayStars || 0) > risingThreshold && risingThreshold > 0,
     };
   });
@@ -1189,6 +1191,7 @@ async function loadArchiveData(date) {
       ${totalDelta > 0 ? `<span style="color:var(--green)">&#9650; ${formatNum(totalDelta)} today</span>` : ""}
       <span>${data.repos.length} repos</span>
     </div>
+    ${renderLangMiniBar(data.repos)}
     <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px">
       Captured ${data.fetchedAt ? new Date(data.fetchedAt).toLocaleString() : date}${diffHtml}
     </p>
@@ -1954,6 +1957,7 @@ function parseHash() {
 }
 
 let suppressHashChange = false;
+const scrollPositions = new Map();
 function syncHash(extraParams) {
   const { page } = parseHash();
   const params = new URLSearchParams();
@@ -1985,7 +1989,12 @@ function showError(container, message) {
 }
 
 function route() {
+  const prevHash = scrollPositions._currentHash;
+  if (prevHash) scrollPositions.set(prevHash, window.scrollY);
+
   const { page, params } = parseHash();
+  const currentHash = location.hash || "#/";
+  scrollPositions._currentHash = currentHash;
 
   if (params.has("period")) appState.period = params.get("period");
   if (params.has("lang")) appState.language = params.get("lang");
@@ -2007,7 +2016,12 @@ function route() {
 
   const proceed = () => {
     render()
-      .then(() => { app.classList.remove("page-fade-out"); })
+      .then(() => {
+        app.classList.remove("page-fade-out");
+        const saved = scrollPositions.get(currentHash);
+        if (saved != null) requestAnimationFrame(() => window.scrollTo(0, saved));
+        else window.scrollTo(0, 0);
+      })
       .catch((err) => {
         showError("app", err.message || "Failed to load page. Please try again.");
         app.classList.remove("page-fade-out");

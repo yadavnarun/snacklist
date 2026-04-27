@@ -91,3 +91,6 @@
 - Trending summary sentence: natural language line showing top language with %, fastest riser linked to detail, new count, total stars gained
 - Repo detail fullwidth sparkline: sparkline function accepts opts (width/height/strokeWidth/style), detail page uses 600x40 responsive SVG, inline sparklines unchanged
 - Trending language mini-bar: stacked horizontal bar showing language proportions with data-driven colors, tooltip with counts, compact legend of top 8 languages
+- Scroll position restore: saves scrollY per hash route before navigation, restores after render via rAF, new pages scroll to top
+- Star history tooltip: hover on star count shows first→latest stars with growth %, cursor:help hint, firstStars/latestStars passed through from frequency data
+- Archive language mini-bar: reuses renderLangMiniBar on archive page showing language distribution for the displayed date

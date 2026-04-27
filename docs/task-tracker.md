@@ -5,4 +5,4 @@ Read ONLY this file before each iteration. Check done-tasks.md only if unsure wh
 
 ## TBD
 
-- Scroll position restore: remember scroll position per page and restore on back navigation
+- Reduced motion: skip all CSS transitions and JS animations when prefers-reduced-motion is set
