@@ -1,5 +1,13 @@
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
 .skip-link {
   position: absolute;
   top: -100%;
@@ -153,7 +161,6 @@ a:hover { text-decoration: underline; }
 }
 .global-search input:focus {
   width: 280px;
-  outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px rgba(9,105,218,0.15);
   background: var(--surface);
@@ -246,7 +253,12 @@ a:hover { text-decoration: underline; }
   opacity: 0;
 }
 @media (prefers-reduced-motion: reduce) {
-  .page-transition { transition: none; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 .controls {
@@ -291,7 +303,6 @@ select, input[type="date"] {
   cursor: pointer;
 }
 select:focus, input[type="date"]:focus {
-  outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px rgba(9,105,218,0.15);
 }
@@ -373,7 +384,6 @@ select:focus, input[type="date"]:focus {
   width: 180px;
 }
 .search-box input:focus {
-  outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px rgba(9,105,218,0.15);
 }

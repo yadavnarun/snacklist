@@ -5,4 +5,6 @@ Read ONLY this file before each iteration. Check done-tasks.md only if unsure wh
 
 ## TBD
 
-- Reduced motion: skip all CSS transitions and JS animations when prefers-reduced-motion is set
+- Archive page repo count sparkline: mini chart showing repo count trend over last 30 days on archive page
+- Focus trap in modals: trap focus inside shortcut modal and other overlays for accessibility
+- Repo card hover preview: show mini sparkline on card hover without expanding

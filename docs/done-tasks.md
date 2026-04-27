@@ -94,3 +94,6 @@
 - Scroll position restore: saves scrollY per hash route before navigation, restores after render via rAF, new pages scroll to top
 - Star history tooltip: hover on star count shows first→latest stars with growth %, cursor:help hint, firstStars/latestStars passed through from frequency data
 - Archive language mini-bar: reuses renderLangMiniBar on archive page showing language distribution for the displayed date
+- Reduced motion: global CSS rule disables all transitions/animations when prefers-reduced-motion is set, JS smooth scrolls fall back to instant
+- Error retry with backoff: fetchJSON retries once with 1s delay on 5xx status or network error before returning null
+- Accessible focus ring: global :focus-visible outline on all elements, removed outline:none from inputs, :focus:not(:focus-visible) hides ring for mouse users

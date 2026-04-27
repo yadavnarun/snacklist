@@ -116,12 +116,18 @@ let appState = {
 const fetchCache = new Map();
 const CACHE_TTL = 5 * 60 * 1000;
 
-async function fetchJSON(url) {
+async function fetchJSON(url, retries = 1) {
   const cached = fetchCache.get(url);
   if (cached && Date.now() - cached.ts < CACHE_TTL) return cached.data;
   try {
     const res = await fetch(url);
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (retries > 0 && res.status >= 500) {
+        await new Promise((r) => setTimeout(r, 1000));
+        return fetchJSON(url, retries - 1);
+      }
+      return null;
+    }
     const data = await res.json();
     fetchCache.set(url, { data, ts: Date.now() });
     if (fetchCache.size > 100) {
@@ -130,6 +136,10 @@ async function fetchJSON(url) {
     }
     return data;
   } catch {
+    if (retries > 0) {
+      await new Promise((r) => setTimeout(r, 1000));
+      return fetchJSON(url, retries - 1);
+    }
     return null;
   }
 }
@@ -2071,7 +2081,8 @@ function initBackToTop() {
     }
   });
   btn.addEventListener("click", () => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    const motion = matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+    window.scrollTo({ top: 0, behavior: motion });
   });
 }
 
@@ -2204,7 +2215,7 @@ function handleKeyboard(e) {
     if (current) current.classList.remove("kb-focus");
     idx = e.key === "j" ? Math.min(idx + 1, cards.length - 1) : Math.max(idx - 1, 0);
     cards[idx].classList.add("kb-focus");
-    cards[idx].scrollIntoView({ block: "nearest", behavior: "smooth" });
+    cards[idx].scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
     return;
   }
 
