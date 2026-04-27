@@ -1013,6 +1013,9 @@ async function renderArchive() {
       </div>
       ${buildLanguageSelect(appState.language)}
       ${buildSortSelect("archive-sort-select", "archive-sort")}
+      <div class="search-box">
+        <input type="text" id="archive-search-input" placeholder="Filter repos..." autocomplete="off">
+      </div>
       ${buildExportMenu("export-archive")}
       ${buildViewToggle()}
       ${buildShareButton()}
@@ -1096,6 +1099,9 @@ async function renderArchive() {
   document.getElementById("archive-sort-select")?.addEventListener("change", (e) => {
     localStorage.setItem("archive-sort", e.target.value);
     sortArchiveRepos(e.target.value);
+  });
+  document.getElementById("archive-search-input")?.addEventListener("input", (e) => {
+    filterArchiveRepos(e.target.value);
   });
   document.getElementById("export-archive-csv")?.addEventListener("click", () => exportRepos(currentArchiveRepos, "csv", "archive"));
   document.getElementById("export-archive-json")?.addEventListener("click", () => exportRepos(currentArchiveRepos, "json", "archive"));
@@ -1331,6 +1337,26 @@ function sortArchiveRepos(sortBy) {
   renderPagedList(sorted, container);
 }
 
+function filterArchiveRepos(query) {
+  const container = document.getElementById("archive-cards") || document.getElementById("repo-list");
+  if (!query.trim()) {
+    renderPagedList(currentArchiveRepos, container);
+    return;
+  }
+  const q = query.toLowerCase();
+  const filtered = currentArchiveRepos.filter(
+    (r) =>
+      r.name.toLowerCase().includes(q) ||
+      (r.description && r.description.toLowerCase().includes(q)) ||
+      (r.language && r.language.toLowerCase().includes(q))
+  );
+  if (filtered.length === 0) {
+    container.innerHTML = `<div class="empty-state"><h3>No matches for "${escapeHtml(query)}"</h3></div>`;
+    return;
+  }
+  renderPagedList(filtered, container);
+}
+
 // --- ANALYTICS PAGE ---
 
 async function renderAnalytics() {
@@ -1457,6 +1483,11 @@ async function renderAnalytics() {
         <div id="lang-chart">
           ${renderLanguageChart(langTrends, { ...langTrends?.colors, ...buildLangColorMap(todayData, frequency) })}
         </div>
+      </div>
+
+      <div class="analytics-card full-width">
+        <h3>Language Trends Over Time</h3>
+        ${renderLangTrendLines(langTrends, { ...langTrends?.colors, ...buildLangColorMap(todayData, frequency) })}
       </div>
 
       <div class="analytics-card full-width">
@@ -1902,6 +1933,60 @@ function renderLangSparkline(entries, color) {
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" class="lang-sparkline"><polyline points="${points}" fill="none" stroke="${escapeHtml(color)}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>${hits}</svg>`;
 }
 
+function renderLangTrendLines(langTrends, colorMap) {
+  if (!langTrends?.trends) return `<p class="empty-msg">No language trend data yet</p>`;
+  const totals = {};
+  for (const [lang, entries] of Object.entries(langTrends.trends)) {
+    totals[lang] = entries.reduce((s, e) => s + e.count, 0);
+  }
+  const top5 = Object.entries(totals).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([l]) => l);
+  if (!top5.length) return `<p class="empty-msg">No language trend data yet</p>`;
+
+  const allDates = [...new Set(top5.flatMap((l) => (langTrends.trends[l] || []).map((e) => e.date)))].sort();
+  if (allDates.length < 2) return `<p class="empty-msg">Not enough data points</p>`;
+
+  const w = 600, h = 200, pad = { top: 10, right: 10, bottom: 24, left: 32 };
+  const cw = w - pad.left - pad.right;
+  const ch = h - pad.top - pad.bottom;
+
+  let maxCount = 0;
+  const seriesMap = {};
+  for (const lang of top5) {
+    const dateMap = new Map((langTrends.trends[lang] || []).map((e) => [e.date, e.count]));
+    const series = allDates.map((d) => dateMap.get(d) || 0);
+    seriesMap[lang] = series;
+    maxCount = Math.max(maxCount, ...series);
+  }
+  if (maxCount === 0) return `<p class="empty-msg">No data</p>`;
+
+  const xStep = cw / (allDates.length - 1);
+  const lines = top5.map((lang) => {
+    const series = seriesMap[lang];
+    const safe = sanitizeColor(colorMap[lang]) || `hsl(${[...lang].reduce((a, c) => a + c.charCodeAt(0), 0) % 360}, 55%, 55%)`;
+    const pts = series.map((v, i) => `${(pad.left + i * xStep).toFixed(1)},${(pad.top + ch - (v / maxCount) * ch).toFixed(1)}`).join(" ");
+    return `<polyline points="${pts}" fill="none" stroke="${escapeHtml(safe)}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.85"/>`;
+  }).join("");
+
+  const yTicks = [0, Math.round(maxCount / 2), maxCount];
+  const yLabels = yTicks.map((v) => `<text x="${pad.left - 4}" y="${(pad.top + ch - (v / maxCount) * ch + 4).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--text-muted)">${v}</text>`).join("");
+
+  const xLabelCount = Math.min(6, allDates.length);
+  const xLabelStep = Math.floor((allDates.length - 1) / (xLabelCount - 1));
+  const xLabels = Array.from({ length: xLabelCount }, (_, i) => {
+    const idx = Math.min(i * xLabelStep, allDates.length - 1);
+    const d = allDates[idx];
+    const short = d.slice(5);
+    return `<text x="${(pad.left + idx * xStep).toFixed(1)}" y="${h - 4}" text-anchor="middle" font-size="10" fill="var(--text-muted)">${short}</text>`;
+  }).join("");
+
+  const legend = top5.map((lang) => {
+    const safe = sanitizeColor(colorMap[lang]) || `hsl(${[...lang].reduce((a, c) => a + c.charCodeAt(0), 0) % 360}, 55%, 55%)`;
+    return `<span style="display:inline-flex;align-items:center;gap:4px"><span class="lang-dot" style="background:${escapeHtml(safe)}"></span>${escapeHtml(lang)}</span>`;
+  }).join("  ");
+
+  return `<div class="lang-trend-chart"><svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" style="max-width:100%;height:auto">${yLabels}${xLabels}${lines}</svg><div class="text-sm text-muted" style="margin-top:8px">${legend}</div></div>`;
+}
+
 function renderLanguageChart(langTrends, colorMap) {
   if (!langTrends?.trends)
     return `<p style="color:var(--text-muted)">No data</p>`;
@@ -2100,7 +2185,19 @@ async function renderBookmarks() {
     a.download = "snacklist-bookmarks.json";
     a.click();
     URL.revokeObjectURL(url);
+    localStorage.setItem("bookmarks-exported", "1");
+    document.getElementById("bookmark-backup-hint")?.remove();
   });
+
+  if (bookmarks.length >= 10 && !localStorage.getItem("bookmarks-exported")) {
+    const hint = document.createElement("div");
+    hint.id = "bookmark-backup-hint";
+    hint.className = "first-visit-hint";
+    hint.innerHTML = `You have ${bookmarks.length} bookmarks — consider <strong>exporting a backup</strong>`;
+    hint.addEventListener("click", () => { hint.remove(); localStorage.setItem("bookmarks-exported", "1"); });
+    document.body.appendChild(hint);
+    setTimeout(() => { if (hint.parentNode) { hint.classList.add("fade-out"); setTimeout(() => hint.remove(), 300); } }, 8000);
+  }
 
   document.getElementById("import-bookmarks")?.addEventListener("change", (e) => {
     const file = e.target.files[0];

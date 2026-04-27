@@ -125,3 +125,6 @@
 - Archive sort dropdown: reuses parameterized buildSortSelect for archive page, sort by rank/stars/today/name with localStorage persistence, applied after data loads
 - Service worker cache v2: bumped CACHE_NAME to clear stale v1 caches, fixed unhandled rejection in stale-while-revalidate pattern for static assets
 - Repo detail language dot: colored dot from live trending data shown next to language name on detail page, graceful fallback when color unavailable
+- Archive search/filter: inline text input on archive page filters repos by name/description/language in real-time, uses renderPagedList for pagination, empty state on no matches
+- Bookmark export reminder: floating hint appears on bookmarks page when 10+ bookmarks exist and no export has been done, dismisses on click or auto-fades after 8s, export button sets "exported" flag
+- Analytics language trend lines: multi-line SVG chart showing top 5 languages by repo count over time (90d), colored lines with legend, responsive viewBox, x/y axis labels

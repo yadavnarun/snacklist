@@ -5,7 +5,7 @@ Read ONLY this file before each iteration. Check done-tasks.md only if unsure wh
 
 ## TBD
 
-- Bookmark export reminder: if user has 10+ bookmarks and hasn't exported, show subtle "back up your bookmarks" hint once
-- Archive search/filter: inline text filter on archive page to search repos by name/description/language
-- Trending page total repos badge in footer stats: show unique all-time repo count in footer
-- Analytics language trend over time: line chart showing top 5 language counts per week
+- Lang trend line hover tooltips: show date and count on hover for each point in the language trend chart
+- Archive date jump: quick "jump to today" button in archive date nav when viewing an old date
+- Trending page repo count in controls: show "25 of 50 repos" counter when filtered/sorted
+- Analytics highlight cards clickable: link "most starred" to repo detail, "top language" filters trending by that language
