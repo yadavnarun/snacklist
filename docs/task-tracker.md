@@ -5,6 +5,7 @@ Read ONLY this file before each iteration. Check done-tasks.md only if unsure wh
 
 ## TBD
 
-- Trending page mini-stats: show total stars gained and average stars per repo in the summary area
-- Design polish pass 2: audit remaining hardcoded inline styles in app.js for font-family/spacing consistency
-- Keyboard shortcut cheat sheet on first visit: show subtle hint banner for new users about ? key
+- Repo card language color dot: show colored dot next to language name on repo cards matching the scraped languageColor
+- Trending heatmap: small calendar heatmap on trending page showing how many repos trend per day over last 30 days
+- Offline indicator: subtle banner when service worker serves stale cached data and network is unavailable
+- Archive page language filter: dropdown to filter archive repos by language, matching trending page UX

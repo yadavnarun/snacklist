@@ -113,3 +113,6 @@
 - Sparkline hover tooltips: invisible SVG hit rects over each sparkline point show date and trending status on hover via native title tooltips, works on all sparklines (cards, detail, frequency)
 - Bookmark filter keyboard shortcut: f key focuses bookmark filter input when on bookmarks page, added to help modal, skipped when already in an input field
 - Language trend sparkline tooltips: invisible SVG hit rects on language sparklines show date and repo count on hover via native title tooltips, reuses same pattern as repo sparklines
+- Trending page mini-stats: total stars gained and average stars per repo shown inline in the trending summary sentence (~avg/repo format)
+- Design polish pass 2: removed redundant font-family/letter-spacing from inline heading styles (CSS handles it), added text-xs/text-sm/text-muted/text-secondary/empty-msg utility classes, replaced ~30 inline style declarations with classes
+- Keyboard shortcut cheat sheet on first visit: subtle floating hint banner appears 1.5s after first load, shows "press ? for shortcuts", dismisses on click or auto-fades after 6s, never shows again (localStorage flag)

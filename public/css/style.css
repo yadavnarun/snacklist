@@ -161,6 +161,11 @@ body {
 
 h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.01em; }
 a { color: var(--accent); text-decoration: none; }
+.text-xs { font-size: 0.6875rem; }
+.text-sm { font-size: 0.8125rem; }
+.text-muted { color: var(--text-muted); }
+.text-secondary { color: var(--text-secondary); }
+.empty-msg { color: var(--text-muted); font-size: 0.875rem; }
 a:hover { text-decoration: underline; }
 
 .header {
@@ -1513,6 +1518,32 @@ kbd {
   .bottom-nav { display: flex; }
   .back-to-top { bottom: 72px; right: 16px; }
 }
+
+.first-visit-hint {
+  position: fixed;
+  bottom: 80px;
+  right: 20px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 16px;
+  font-size: 0.8125rem;
+  box-shadow: 0 4px 12px oklch(0 0 0 / 0.1);
+  z-index: 200;
+  cursor: pointer;
+  opacity: 1;
+  transition: opacity 0.3s ease;
+}
+.first-visit-hint kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 0.75rem;
+  background: var(--bg);
+}
+.first-visit-hint.fade-out { opacity: 0; }
 
 @media print {
   body { background: #fff; color: #000; }

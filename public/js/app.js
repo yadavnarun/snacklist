@@ -479,7 +479,7 @@ function renderRepoCard(repo) {
         <a href="#/repo?name=${encodeURIComponent(repo.name)}" class="repo-history-link" title="View trending history">History</a>
       </div>
       <div class="repo-expand" style="display:none">
-        ${repo.description ? `<p style="font-size:13px;color:var(--text-secondary);margin-bottom:8px">${escapeHtml(repo.description)}</p>` : ""}
+        ${repo.description ? `<p class="text-sm text-secondary" style="margin-bottom:8px">${escapeHtml(repo.description)}</p>` : ""}
         ${allAvatars ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px">${allAvatars}</div>` : ""}
         <div style="display:flex;gap:12px;font-size:12px;align-items:center">
           <a href="${escapeHtml(repo.url)}" target="_blank" rel="noopener" style="color:var(--accent)">GitHub</a>
@@ -721,7 +721,10 @@ function buildTrendingSummary(repos, newCount) {
   if (newCount > 0) parts.push(`<span style="color:var(--green)">${newCount} new</span> since yesterday`);
 
   const totalStars = repos.reduce((s, r) => s + (r.todayStars || 0), 0);
-  if (totalStars > 0) parts.push(`${formatNum(totalStars)} stars gained ${periodLabel}`);
+  if (totalStars > 0) {
+    const avg = Math.round(totalStars / repos.length);
+    parts.push(`${formatNum(totalStars)} stars gained ${periodLabel} (~${formatNum(avg)}/repo)`);
+  }
 
   return `${repos.length} repos trending ${periodLabel}. ${parts.join(" · ")}.`;
 }
@@ -775,7 +778,7 @@ async function loadComparePeriods() {
         ${r.language ? `<span class="repo-lang">${escapeHtml(r.language)}</span>` : ""}
         ${!inOther ? `<span class="badge new-badge">UNIQUE</span>` : ""}
       </div>
-      <span style="white-space:nowrap;font-size:13px;color:var(--text-muted)">&#9733; ${formatNum(r.stars)}${r.todayStars ? ` <span style="color:var(--green)">+${formatNum(r.todayStars)}</span>` : ""}</span>
+      <span class="text-sm text-muted" style="white-space:nowrap">&#9733; ${formatNum(r.stars)}${r.todayStars ? ` <span style="color:var(--green)">+${formatNum(r.todayStars)}</span>` : ""}</span>
     </div>`;
   }
 
@@ -987,17 +990,17 @@ async function renderArchive() {
       <button class="toggle-btn" id="batch-download-btn" title="Download snapshots as zip">Download</button>
     </div>
     <div id="download-bar" class="compare-bar" style="display:none">
-      <span style="font-size:13px;color:var(--text-secondary)">Download range:</span>
+      <span class="text-sm text-secondary">Download range:</span>
       <input type="date" id="dl-from" value="${archiveDate}" max="${new Date().toISOString().split("T")[0]}">
-      <span style="font-size:13px;color:var(--text-muted)">to</span>
+      <span class="text-sm text-muted">to</span>
       <input type="date" id="dl-to" value="${archiveDate}" max="${new Date().toISOString().split("T")[0]}">
       <button class="toggle-btn active" id="run-download">Download ZIP</button>
-      <span id="dl-status" style="font-size:12px;color:var(--text-muted)"></span>
+      <span id="dl-status" class="text-xs text-muted"></span>
     </div>
     <div id="compare-bar" class="compare-bar" style="display:none">
-      <span style="font-size:13px;color:var(--text-secondary)">Comparing:</span>
+      <span class="text-sm text-secondary">Comparing:</span>
       <input type="date" id="compare-date-a" value="${archiveDate}" max="${new Date().toISOString().split("T")[0]}">
-      <span style="font-size:13px;color:var(--text-muted)">vs</span>
+      <span class="text-sm text-muted">vs</span>
       <input type="date" id="compare-date-b" value="${secondDate}" max="${new Date().toISOString().split("T")[0]}">
       <button class="toggle-btn active" id="run-compare">Go</button>
     </div>
@@ -1143,7 +1146,7 @@ async function renderArchive() {
     const shared = reposA.filter((r) => namesB.has(r.name));
 
     container.innerHTML = `
-      <div class="compare-summary" style="font-size:13px;color:var(--text-muted);margin-bottom:16px">
+      <div class="compare-summary text-sm text-muted" style="margin-bottom:16px">
         <strong>${formatDate(dateA)}</strong> vs <strong>${formatDate(dateB)}</strong>
         &middot; ${shared.length} shared &middot;
         <span style="color:var(--green)">+${onlyA.length} only in ${dateA}</span> &middot;
@@ -1272,7 +1275,7 @@ async function loadArchiveData(date) {
     </div>
     ${renderLangMiniBar(data.repos)}
     ${renderRepoCountSparkline(freqData?.repos, dates, date)}
-    <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px">
+    <p class="text-sm text-muted" style="margin-bottom:12px">
       Captured ${data.fetchedAt ? `${new Date(data.fetchedAt).toLocaleString()} (${timeAgo(data.fetchedAt)})` : date}${diffHtml}
     </p>
     <div id="archive-cards"></div>
@@ -1354,7 +1357,7 @@ async function renderAnalytics() {
             `
                 )
                 .join("")
-            : `<p style="color:var(--text-muted);font-size:14px">No active streaks yet</p>`
+            : `<p class="empty-msg">No active streaks yet</p>`
         }
       </div>
 
@@ -1369,14 +1372,14 @@ async function renderAnalytics() {
               <div class="streak-row">
                 <div>
                   <a href="https://github.com/${escapeHtml(s.name)}" target="_blank" rel="noopener">${escapeHtml(s.name)}</a>
-                  <div style="font-size:11px;color:var(--text-muted)">${s.from} — ${s.to}</div>
+                  <div class="text-xs text-muted">${s.from} — ${s.to}</div>
                 </div>
                 <span class="streak-badge">${s.longestStreak} days</span>
               </div>
             `
                 )
                 .join("")
-            : `<p style="color:var(--text-muted);font-size:14px">Not enough data yet</p>`
+            : `<p class="empty-msg">Not enough data yet</p>`
         }
       </div>
 
@@ -1432,7 +1435,7 @@ async function renderAnalytics() {
               <a href="https://github.com/${escapeHtml(s.name)}" target="_blank" rel="noopener">${escapeHtml(s.name)}</a>
               <span class="streak-badge">${s.streak} days</span>
             </div>`).join("")
-        : `<p style="color:var(--text-muted);font-size:14px">No active streaks in range</p>`;
+        : `<p class="empty-msg">No active streaks in range</p>`;
       currentEl.innerHTML = `<h3>Current Streaks</h3>${streakHtml}`;
     }
 
@@ -1443,11 +1446,11 @@ async function renderAnalytics() {
             <div class="streak-row">
               <div>
                 <a href="https://github.com/${escapeHtml(s.name)}" target="_blank" rel="noopener">${escapeHtml(s.name)}</a>
-                <div style="font-size:11px;color:var(--text-muted)">${s.from} — ${s.to}</div>
+                <div class="text-xs text-muted">${s.from} — ${s.to}</div>
               </div>
               <span class="streak-badge">${s.longestStreak} days</span>
             </div>`).join("")
-        : `<p style="color:var(--text-muted);font-size:14px">No streaks in range</p>`;
+        : `<p class="empty-msg">No streaks in range</p>`;
       allTimeEl.innerHTML = `<h3>All-Time Longest Streaks</h3>${allTimeHtml}`;
     }
 
@@ -1597,7 +1600,7 @@ function getISOWeek(dateStr) {
 }
 
 function renderWeeklyDigest(repos, availableDates) {
-  if (!repos.length || !availableDates.length) return `<p style="color:var(--text-muted);font-size:14px">Not enough data yet</p>`;
+  if (!repos.length || !availableDates.length) return `<p class="empty-msg">Not enough data yet</p>`;
 
   const weekMap = new Map();
   for (const r of repos) {
@@ -1624,14 +1627,14 @@ function renderWeeklyDigest(repos, availableDates) {
 
   const weeks = [...weekMap.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 12);
 
-  if (!weeks.length) return `<p style="color:var(--text-muted);font-size:14px">Not enough data yet</p>`;
+  if (!weeks.length) return `<p class="empty-msg">Not enough data yet</p>`;
 
   return `<div class="weekly-digest">${weeks.map(([wk, w]) => `
     <div class="digest-row">
       <div class="digest-week">${wk}</div>
       <div style="flex:1;min-width:0">
         <div style="font-size:13px"><strong>${w.repos.size}</strong> repos &middot; <strong>${w.langs.size}</strong> langs &middot; ${w.dates.size} day${w.dates.size !== 1 ? "s" : ""} archived</div>
-        ${w.top ? `<div style="font-size:12px;color:var(--text-muted)">Top: <a href="#/repo?name=${encodeURIComponent(w.top)}" style="color:var(--accent)">${escapeHtml(w.top)}</a></div>` : ""}
+        ${w.top ? `<div class="text-xs text-muted">Top: <a href="#/repo?name=${encodeURIComponent(w.top)}" style="color:var(--accent)">${escapeHtml(w.top)}</a></div>` : ""}
       </div>
     </div>
   `).join("")}</div>`;
@@ -1646,7 +1649,7 @@ function renderNewcomers(repos) {
     .sort((a, b) => b.firstSeen > a.firstSeen ? 1 : b.firstSeen < a.firstSeen ? -1 : b.count - a.count)
     .slice(0, 15);
 
-  if (!newcomers.length) return `<p style="color:var(--text-muted);font-size:14px">No new repos in the last 7 days</p>`;
+  if (!newcomers.length) return `<p class="empty-msg">No new repos in the last 7 days</p>`;
 
   return newcomers.map((r) => `
     <div class="streak-row">
@@ -1657,14 +1660,14 @@ function renderNewcomers(repos) {
       </div>
       <div style="text-align:right;white-space:nowrap">
         <span class="streak-badge" style="background:var(--green-bg);color:var(--green)">${r.count}d</span>
-        <div style="font-size:11px;color:var(--text-muted)">since ${r.firstSeen}</div>
+        <div class="text-xs text-muted">since ${r.firstSeen}</div>
       </div>
     </div>
   `).join("");
 }
 
 function renderContributorLeaderboard(todayData) {
-  if (!todayData?.repos?.length) return `<p style="color:var(--text-muted);font-size:14px">No data yet</p>`;
+  if (!todayData?.repos?.length) return `<p class="empty-msg">No data yet</p>`;
 
   const contribMap = new Map();
   for (const r of todayData.repos) {
@@ -1676,7 +1679,7 @@ function renderContributorLeaderboard(todayData) {
   }
 
   const sorted = [...contribMap.values()].sort((a, b) => b.repos.length - a.repos.length).slice(0, 20);
-  if (!sorted.length) return `<p style="color:var(--text-muted);font-size:14px">No contributor data available</p>`;
+  if (!sorted.length) return `<p class="empty-msg">No contributor data available</p>`;
 
   const maxCount = sorted[0].repos.length;
   return `<div class="contributor-list">${sorted.map((c, i) => `
@@ -1693,7 +1696,7 @@ function renderContributorLeaderboard(todayData) {
 }
 
 function renderHealthDashboard(health) {
-  if (!health?.lastScrape) return `<p style="color:var(--text-muted);font-size:14px">No scraper data available yet. Health data is uploaded after each scrape run.</p>`;
+  if (!health?.lastScrape) return `<p class="empty-msg">No scraper data available yet. Health data is uploaded after each scrape run.</p>`;
 
   const scrapeTime = new Date(health.lastScrape);
   const hoursAgo = ((Date.now() - scrapeTime.getTime()) / 3600000).toFixed(1);
@@ -1732,7 +1735,7 @@ function renderMostImproved(repos) {
     .sort((a, b) => b.growth - a.growth)
     .slice(0, 10);
 
-  if (!improved.length) return `<p style="color:var(--text-muted);font-size:14px">Not enough data yet</p>`;
+  if (!improved.length) return `<p class="empty-msg">Not enough data yet</p>`;
 
   const maxGrowth = improved[0].growth;
   return improved.map((r) => {
@@ -1744,7 +1747,7 @@ function renderMostImproved(repos) {
       </div>
       <div class="improved-bar-track"><div class="improved-bar-fill" style="width:${pct}%"></div></div>
       <span class="improved-delta">+${formatNum(r.growth)}</span>
-      <span style="font-size:11px;color:var(--text-muted)">${formatNum(r.firstStars)} &rarr; ${formatNum(r.latestStars)}</span>
+      <span class="text-xs text-muted">${formatNum(r.firstStars)} &rarr; ${formatNum(r.latestStars)}</span>
     </div>`;
   }).join("");
 }
@@ -1787,7 +1790,7 @@ function renderFrequencyList(repos, maxCount, allDates) {
       <div style="text-align:right;margin-left:12px;white-space:nowrap">
         ${renderSparkline(r.dates, sortedDates)}
         <span style="font-weight:600;color:var(--text-secondary);margin-left:6px">${r.count}d</span>
-        <div style="font-size:11px;color:var(--text-muted)">${r.firstSeen === r.lastSeen ? r.firstSeen : `${r.firstSeen} — ${r.lastSeen}`}</div>
+        <div class="text-xs text-muted">${r.firstSeen === r.lastSeen ? r.firstSeen : `${r.firstSeen} — ${r.lastSeen}`}</div>
       </div>
     </div>
   `
@@ -1860,7 +1863,7 @@ function renderLanguageChart(langTrends, colorMap) {
     const pct = ((count / total) * 100).toFixed(1);
     const color = lang === "Other" ? "oklch(0.55 0.01 25)" : langColor(lang, colorMap);
     const spark = renderLangSparkline(langTrends.trends[lang] || [], color);
-    return `<div style="display:flex;align-items:center;gap:8px;padding:4px 0"><span style="width:10px;height:10px;border-radius:50%;background:${escapeHtml(color)};flex-shrink:0"></span><span style="flex:1;font-size:13px">${escapeHtml(lang)}</span>${spark}<span style="font-size:12px;color:var(--text-muted)">${pct}%</span><span style="font-size:13px;font-weight:600;min-width:30px;text-align:right">${count}</span></div>`;
+    return `<div style="display:flex;align-items:center;gap:8px;padding:4px 0"><span style="width:10px;height:10px;border-radius:50%;background:${escapeHtml(color)};flex-shrink:0"></span><span style="flex:1;font-size:13px">${escapeHtml(lang)}</span>${spark}<span class="text-xs text-muted">${pct}%</span><span style="font-size:13px;font-weight:600;min-width:30px;text-align:right">${count}</span></div>`;
   }).join("");
 
   const maxCount = top[0]?.[1] || 1;
@@ -1898,7 +1901,7 @@ async function renderRepoDetail(params) {
     </div>
     <div class="repo-detail-header">
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-        <h2 style="margin:0;font-family:var(--font-display);letter-spacing:-0.02em"><a href="https://github.com/${escapeHtml(name)}" target="_blank" rel="noopener">${escapeHtml(name)}</a></h2>
+        <h2 style="margin:0"><a href="https://github.com/${escapeHtml(name)}" target="_blank" rel="noopener">${escapeHtml(name)}</a></h2>
         <button class="bookmark-btn" data-repo="${escapeHtml(name)}">${isBookmarked(name) ? "★ Unwatch" : "☆ Watch"}</button>
       </div>
       ${repo ? `
@@ -1975,9 +1978,9 @@ async function renderBookmarks() {
   rows.sort(sortFns[savedSort] || sortFns.trending);
 
   app.innerHTML = `
-    <h2 style="font-family:var(--font-display);font-size:1.25rem;font-weight:700;margin-bottom:8px;letter-spacing:-0.02em">Bookmarks</h2>
+    <h2 style="font-size:1.25rem;font-weight:700;margin-bottom:8px">Bookmarks</h2>
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:wrap">
-      <span style="font-size:13px;color:var(--text-muted)">
+      <span class="text-sm text-muted">
         ${bookmarks.length} watched repo${bookmarks.length !== 1 ? "s" : ""}${trendingCount > 0 ? ` &middot; <span style="color:var(--green)">${trendingCount} trending now</span>` : ""}
       </span>
       <span style="flex:1"></span>
@@ -2000,7 +2003,7 @@ async function renderBookmarks() {
               ${r.isTrending ? '<span class="new-badge">TRENDING</span>' : ""}
               ${r.language ? `<span class="freq-lang">${escapeHtml(r.language)}</span>` : ""}
             </div>
-            <div style="font-size:12px;color:var(--text-muted)">
+            <div class="text-xs text-muted">
               ${r.count > 0 ? `Trended ${r.count} day${r.count !== 1 ? "s" : ""} &middot; ` : ""}Last seen ${r.lastSeen}${r.firstSeen !== "—" && r.firstSeen !== r.lastSeen ? ` &middot; First seen ${r.firstSeen}` : ""}
             </div>
           </div>
@@ -2065,7 +2068,7 @@ async function renderBookmarks() {
             ${r.isTrending ? '<span class="new-badge">TRENDING</span>' : ""}
             ${r.language ? `<span class="freq-lang">${escapeHtml(r.language)}</span>` : ""}
           </div>
-          <div style="font-size:12px;color:var(--text-muted)">
+          <div class="text-xs text-muted">
             ${r.count > 0 ? `Trended ${r.count} day${r.count !== 1 ? "s" : ""} &middot; ` : ""}Last seen ${r.lastSeen}${r.firstSeen !== "—" && r.firstSeen !== r.lastSeen ? ` &middot; First seen ${r.firstSeen}` : ""}
           </div>
         </div>
@@ -2122,7 +2125,7 @@ function showError(container, message) {
   if (!target) return;
   target.innerHTML = `
     <div class="empty-state" style="border:1px solid var(--red);border-radius:var(--radius);padding:24px;margin:16px 0">
-      <h3 style="color:var(--red);font-family:var(--font-display)">Something went wrong</h3>
+      <h3 style="color:var(--red)">Something went wrong</h3>
       <p>${escapeHtml(message)}</p>
       <button id="error-retry" style="margin-top:12px;padding:6px 16px;border-radius:6px;border:1px solid var(--border);background:var(--bg-card);color:var(--text);cursor:pointer">Try again</button>
     </div>
@@ -2423,7 +2426,7 @@ function toggleShortcutModal() {
 
   overlay.innerHTML = `
     <div class="modal-content" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" tabindex="-1">
-      <h3 style="margin-bottom:16px;font-family:var(--font-display);letter-spacing:-0.01em">Keyboard Shortcuts</h3>
+      <h3 style="margin-bottom:16px">Keyboard Shortcuts</h3>
       <table class="shortcut-table">
         <tr><td><kbd>/</kbd></td><td>Focus search</td></tr>
         <tr><td><kbd>?</kbd></td><td>Toggle this help</td></tr>
@@ -2437,7 +2440,7 @@ function toggleShortcutModal() {
         <tr><td><kbd>f</kbd></td><td>Filter bookmarks (bookmarks page)</td></tr>
         <tr><td><kbd>Esc</kbd></td><td>Close modal / blur search</td></tr>
       </table>
-      <p style="margin-top:16px;font-size:12px;color:var(--text-muted)">Press <kbd>Esc</kbd> or click outside to close</p>
+      <p class="text-xs text-muted" style="margin-top:16px">Press <kbd>Esc</kbd> or click outside to close</p>
       <button class="btn-small btn-muted" style="margin-top:12px" id="modal-close-btn">Close</button>
     </div>
   `;
@@ -2459,4 +2462,14 @@ function toggleShortcutModal() {
   });
 }
 
-init();
+function showFirstVisitHint() {
+  if (localStorage.getItem("shortcut-hint-seen")) return;
+  const hint = document.createElement("div");
+  hint.className = "first-visit-hint";
+  hint.innerHTML = `Tip: press <kbd>?</kbd> to see keyboard shortcuts`;
+  hint.addEventListener("click", () => { hint.remove(); localStorage.setItem("shortcut-hint-seen", "1"); });
+  document.body.appendChild(hint);
+  setTimeout(() => { if (hint.parentNode) { hint.classList.add("fade-out"); setTimeout(() => { hint.remove(); localStorage.setItem("shortcut-hint-seen", "1"); }, 300); } }, 6000);
+}
+
+init().then(() => setTimeout(showFirstVisitHint, 1500));
