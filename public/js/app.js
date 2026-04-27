@@ -2,34 +2,35 @@
 const savedTheme = localStorage.getItem("theme");
 if (savedTheme) {
   document.documentElement.setAttribute("data-theme", savedTheme);
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = savedTheme === "dark" ? "#0d1117" : "#0969da";
+} else if (matchMedia("(prefers-color-scheme: dark)").matches) {
+  document.documentElement.setAttribute("data-theme", "dark");
 }
 function updateThemeColor(isDark) {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = isDark ? "#0d1117" : "#0969da";
 }
+updateThemeColor(document.documentElement.getAttribute("data-theme") === "dark");
 
 function initThemeToggle() {
   const btn = document.getElementById("theme-toggle");
   const update = () => {
-    const current = document.documentElement.getAttribute("data-theme");
-    const isDark =
-      current === "dark" ||
-      (!current && matchMedia("(prefers-color-scheme: dark)").matches);
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
     btn.textContent = isDark ? "☀️" : "🌙";
     updateThemeColor(isDark);
   };
   update();
   btn.addEventListener("click", () => {
-    const current = document.documentElement.getAttribute("data-theme");
-    const isDark =
-      current === "dark" ||
-      (!current && matchMedia("(prefers-color-scheme: dark)").matches);
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
     const next = isDark ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", next);
     localStorage.setItem("theme", next);
     update();
+  });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
+    if (!localStorage.getItem("theme")) {
+      document.documentElement.setAttribute("data-theme", e.matches ? "dark" : "light");
+      update();
+    }
   });
 }
 
@@ -349,6 +350,22 @@ function sanitizeColor(color) {
   return /^#[0-9a-fA-F]{3,8}$/.test(color) ? color : null;
 }
 
+function getBookmarks() {
+  try { return JSON.parse(localStorage.getItem("bookmarks") || "[]"); } catch { return []; }
+}
+
+function toggleBookmark(name) {
+  const bm = getBookmarks();
+  const idx = bm.indexOf(name);
+  if (idx >= 0) bm.splice(idx, 1); else bm.push(name);
+  localStorage.setItem("bookmarks", JSON.stringify(bm));
+  return idx < 0;
+}
+
+function isBookmarked(name) {
+  return getBookmarks().includes(name);
+}
+
 function renderRepoCard(repo) {
   const safeColor = sanitizeColor(repo.languageColor);
   const langDot = safeColor
@@ -373,7 +390,7 @@ function renderRepoCard(repo) {
     <div class="repo-card" role="button" tabindex="0">
       <div class="repo-rank">#${repo.rank}${repo.rankChange ? `<span class="rank-change ${repo.rankChange > 0 ? "up" : "down"}" title="${repo.rankChange > 0 ? "+" : ""}${repo.rankChange} vs yesterday">${repo.rankChange > 0 ? "&#9650;" : "&#9660;"}${Math.abs(repo.rankChange)}</span>` : ""}</div>
       <div class="repo-info">
-        <div class="repo-name"><a href="${escapeHtml(repo.url)}" target="_blank" rel="noopener">${escapeHtml(repo.name)}</a>${repo.isNew ? '<span class="new-badge">NEW</span>' : ""}${repo.risingFast ? '<span class="rising-badge">RISING</span>' : ""}</div>
+        <div class="repo-name"><a href="${escapeHtml(repo.url)}" target="_blank" rel="noopener">${escapeHtml(repo.name)}</a>${isBookmarked(repo.name) ? '<span class="bookmark-badge">WATCHING</span>' : ""}${repo.isNew ? '<span class="new-badge">NEW</span>' : ""}${repo.risingFast ? '<span class="rising-badge">RISING</span>' : ""}</div>
         ${repo.description ? `<div class="repo-desc">${escapeHtml(repo.description)}</div>` : ""}
         <div class="repo-meta">
           ${repo.language ? `<span>${langDot} ${escapeHtml(repo.language)}</span>` : ""}
@@ -390,9 +407,10 @@ function renderRepoCard(repo) {
       <div class="repo-expand" style="display:none">
         ${repo.description ? `<p style="font-size:13px;color:var(--text-secondary);margin-bottom:8px">${escapeHtml(repo.description)}</p>` : ""}
         ${allAvatars ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px">${allAvatars}</div>` : ""}
-        <div style="display:flex;gap:12px;font-size:12px">
+        <div style="display:flex;gap:12px;font-size:12px;align-items:center">
           <a href="${escapeHtml(repo.url)}" target="_blank" rel="noopener" style="color:var(--accent)">GitHub</a>
           <a href="#/repo?name=${encodeURIComponent(repo.name)}" style="color:var(--accent)">Trending History</a>
+          <button class="bookmark-btn" data-repo="${escapeHtml(repo.name)}">${isBookmarked(repo.name) ? "★ Unwatch" : "☆ Watch"}</button>
         </div>
       </div>
     </div>
@@ -1175,6 +1193,11 @@ async function renderAnalytics() {
       </div>
 
       <div class="analytics-card full-width">
+        <h3>Top Contributors (today's trending)</h3>
+        ${renderContributorLeaderboard(todayData)}
+      </div>
+
+      <div class="analytics-card full-width">
         <h3>Scraper Health</h3>
         ${renderHealthDashboard(health)}
       </div>
@@ -1395,6 +1418,35 @@ function renderNewcomers(repos) {
       </div>
     </div>
   `).join("");
+}
+
+function renderContributorLeaderboard(todayData) {
+  if (!todayData?.repos?.length) return `<p style="color:var(--text-muted);font-size:14px">No data yet</p>`;
+
+  const contribMap = new Map();
+  for (const r of todayData.repos) {
+    for (const u of r.builtBy || []) {
+      const existing = contribMap.get(u.username) || { username: u.username, avatar: u.avatar, repos: [] };
+      existing.repos.push(r.name);
+      contribMap.set(u.username, existing);
+    }
+  }
+
+  const sorted = [...contribMap.values()].sort((a, b) => b.repos.length - a.repos.length).slice(0, 20);
+  if (!sorted.length) return `<p style="color:var(--text-muted);font-size:14px">No contributor data available</p>`;
+
+  const maxCount = sorted[0].repos.length;
+  return `<div class="contributor-list">${sorted.map((c, i) => `
+    <div class="contributor-row">
+      <span class="freq-rank">${i + 1}</span>
+      <img data-src="${escapeHtml(c.avatar)}${c.avatar.includes('?') ? '&' : '?'}s=32" alt="${escapeHtml(c.username)}" class="lazy-img contributor-avatar">
+      <div style="flex:1;min-width:0">
+        <a href="https://github.com/${escapeHtml(c.username)}" target="_blank" rel="noopener">${escapeHtml(c.username)}</a>
+        <div class="freq-bar" style="width:${(c.repos.length / maxCount) * 100}%"></div>
+      </div>
+      <span style="font-weight:600;color:var(--text-secondary);margin-left:8px;white-space:nowrap">${c.repos.length} repo${c.repos.length !== 1 ? "s" : ""}</span>
+    </div>
+  `).join("")}</div>`;
 }
 
 function renderHealthDashboard(health) {
@@ -1752,6 +1804,26 @@ function initBackToTop() {
 
 function initCardExpand() {
   document.getElementById("app").addEventListener("click", (e) => {
+    const bmBtn = e.target.closest(".bookmark-btn");
+    if (bmBtn) {
+      const name = bmBtn.dataset.repo;
+      const added = toggleBookmark(name);
+      bmBtn.textContent = added ? "★ Unwatch" : "☆ Watch";
+      const card = bmBtn.closest(".repo-card");
+      if (card) {
+        const nameEl = card.querySelector(".repo-name");
+        const existing = nameEl?.querySelector(".bookmark-badge");
+        if (added && !existing) {
+          const badge = document.createElement("span");
+          badge.className = "bookmark-badge";
+          badge.textContent = "WATCHING";
+          nameEl.querySelector("a")?.after(badge);
+        } else if (!added && existing) {
+          existing.remove();
+        }
+      }
+      return;
+    }
     const viewBtn = e.target.closest("[data-view]");
     if (viewBtn) {
       const mode = viewBtn.dataset.view;

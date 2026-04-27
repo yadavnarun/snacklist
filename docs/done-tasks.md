@@ -72,3 +72,7 @@
 - Analytics date range selector: from/to date pickers filter frequency hall of fame, streaks, newcomers, most improved, and weekly digest to a custom window; search respects active range; reset button restores defaults
 - Compare periods: Compare button on trending shows daily and weekly side-by-side in two columns with shared/unique counts and UNIQUE badges for repos only in one period
 - Archive batch download: Download button on archive reveals date range picker, fetches snapshots via archive API, builds zip client-side with CRC32 and triggers download; max 90 days
+- Repo topics/tags: removed from TBD — GitHub trending page doesn't expose topics, would require per-repo API calls (rate-limited/expensive)
+- Dark mode auto-detect: sets data-theme from system prefers-color-scheme on initial load, listens for system theme changes, manual toggle overrides and persists to localStorage
+- Repo bookmarks: Watch/Unwatch button in expandable card panel, WATCHING badge on bookmarked repos, localStorage-backed, delegated click handler with live DOM updates
+- Contributor leaderboard: analytics page section showing top 20 contributors from today's trending data, ranked by repo count, with avatars, GitHub links, and proportional frequency bars
