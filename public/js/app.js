@@ -1758,10 +1758,13 @@ function renderSparkline(dates, allDates, opts = {}) {
   const total = allDates.length;
   if (total < 2) return "";
   const step = w / (total - 1);
-  const points = allDates.map((d, i) => ({ x: i * step, y: dateSet.has(d) ? 4 : h - 2 }));
+  const points = allDates.map((d, i) => ({ x: i * step, y: dateSet.has(d) ? 4 : h - 2, date: d, active: dateSet.has(d) }));
   const path = points.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y}`).join(" ");
+  const hitW = Math.max(step, 4);
+  const hits = points.map((p) => `<rect x="${(p.x - hitW / 2).toFixed(1)}" y="0" width="${hitW.toFixed(1)}" height="${h}" fill="transparent" style="cursor:default"><title>${p.date}${p.active ? " (trending)" : ""}</title></rect>`).join("");
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="vertical-align:middle;${opts.style || ""}" aria-hidden="true">
     <path d="${path}" fill="none" stroke="var(--green)" stroke-width="${sw}" stroke-linejoin="round"/>
+    ${hits}
   </svg>`;
 }
 
@@ -1818,7 +1821,9 @@ function renderLangSparkline(entries, color) {
   const w = 60, h = 20;
   const step = w / (values.length - 1);
   const points = values.map((v, i) => `${(i * step).toFixed(1)},${(h - (v / max) * h).toFixed(1)}`).join(" ");
-  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" class="lang-sparkline"><polyline points="${points}" fill="none" stroke="${escapeHtml(color)}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const hitW = Math.max(step, 4);
+  const hits = sorted.map((e, i) => `<rect x="${(i * step - hitW / 2).toFixed(1)}" y="0" width="${hitW.toFixed(1)}" height="${h}" fill="transparent" style="cursor:default"><title>${e.date}: ${e.count} repo${e.count !== 1 ? "s" : ""}</title></rect>`).join("");
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" class="lang-sparkline"><polyline points="${points}" fill="none" stroke="${escapeHtml(color)}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>${hits}</svg>`;
 }
 
 function renderLanguageChart(langTrends, colorMap) {
@@ -2329,6 +2334,12 @@ function handleKeyboard(e) {
     }
   }
 
+  if (e.key === "f" && page === "bookmarks") {
+    e.preventDefault();
+    document.getElementById("bookmark-filter")?.focus();
+    return;
+  }
+
   if (e.key === "/" && document.activeElement !== document.getElementById("global-search")) {
     e.preventDefault();
     document.getElementById("global-search")?.focus();
@@ -2423,6 +2434,7 @@ function toggleShortcutModal() {
         <tr><td><kbd>j</kbd> / <kbd>k</kbd></td><td>Navigate repo cards</td></tr>
         <tr><td><kbd>Enter</kbd></td><td>Open focused repo</td></tr>
         <tr><td><kbd>b</kbd></td><td>Toggle bookmark on focused repo</td></tr>
+        <tr><td><kbd>f</kbd></td><td>Filter bookmarks (bookmarks page)</td></tr>
         <tr><td><kbd>Esc</kbd></td><td>Close modal / blur search</td></tr>
       </table>
       <p style="margin-top:16px;font-size:12px;color:var(--text-muted)">Press <kbd>Esc</kbd> or click outside to close</p>
