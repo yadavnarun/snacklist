@@ -962,6 +962,88 @@ select:focus, input[type="date"]:focus {
   color: var(--text-muted);
 }
 
+.date-range-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.date-range-filter label {
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.date-range-filter span {
+  color: var(--text-muted);
+}
+.date-range-filter input[type="date"] {
+  padding: 4px 8px;
+  font-size: 13px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+}
+.btn-small {
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+.btn-small:hover { opacity: 0.85; }
+.btn-small.btn-muted {
+  background: transparent;
+  color: var(--text-muted);
+  border-color: var(--border);
+}
+.btn-small.btn-muted:hover {
+  border-color: var(--text-muted);
+}
+
+.compare-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 13px;
+  color: var(--text-secondary);
+  flex-wrap: wrap;
+}
+.compare-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.compare-col h3 {
+  font-size: 14px;
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.repo-card.compact {
+  padding: 8px 12px;
+  font-size: 13px;
+}
+@media (max-width: 700px) {
+  .compare-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
 .repo-history-link {
   display: block;
   font-size: 11px;

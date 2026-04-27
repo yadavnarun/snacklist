@@ -6,7 +6,4 @@ Read ONLY this file before each iteration. Check done-tasks.md only if unsure wh
 ## TBD
 
 - Repo card: show repo topics/tags if available from scraper
-- Analytics: date range selector to filter frequency/streaks to a custom window
-- Archive: batch download all snapshots for a date range as zip
-- Trending: "compare periods" toggle to show daily vs weekly side-by-side
 

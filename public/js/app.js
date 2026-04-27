@@ -216,6 +216,72 @@ function downloadFile(content, filename, type) {
   URL.revokeObjectURL(url);
 }
 
+function buildZip(files) {
+  const enc = new TextEncoder();
+  const localHeaders = [];
+  const centralHeaders = [];
+  let offset = 0;
+
+  for (const file of files) {
+    const nameBytes = enc.encode(file.name);
+    const dataBytes = enc.encode(file.content);
+    const crc = crc32(dataBytes);
+
+    const local = new Uint8Array(30 + nameBytes.length + dataBytes.length);
+    const lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(14, crc, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, dataBytes.length, true);
+    lv.setUint32(22, dataBytes.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    local.set(nameBytes, 30);
+    local.set(dataBytes, 30 + nameBytes.length);
+    localHeaders.push(local);
+
+    const central = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(central.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, dataBytes.length, true);
+    cv.setUint32(24, dataBytes.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint32(42, offset, true);
+    central.set(nameBytes, 46);
+    centralHeaders.push(central);
+
+    offset += local.length;
+  }
+
+  const centralSize = centralHeaders.reduce((s, c) => s + c.length, 0);
+  const endRecord = new Uint8Array(22);
+  const ev = new DataView(endRecord.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, offset, true);
+
+  const parts = [...localHeaders, ...centralHeaders, endRecord];
+  const total = parts.reduce((s, p) => s + p.length, 0);
+  const result = new Uint8Array(total);
+  let pos = 0;
+  for (const p of parts) { result.set(p, pos); pos += p.length; }
+  return new Blob([result], { type: "application/zip" });
+}
+
+function crc32(bytes) {
+  let crc = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) {
+    crc ^= bytes[i];
+    for (let j = 0; j < 8; j++) crc = (crc >>> 1) ^ (crc & 1 ? 0xEDB88320 : 0);
+  }
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+
 function exportRepos(repos, format, prefix) {
   const date = new Date().toISOString().split("T")[0];
   const filename = `${prefix}-${date}`;
@@ -350,6 +416,7 @@ async function renderTrending() {
       <div class="toggle-group">
         <button class="toggle-btn ${appState.period === "daily" ? "active" : ""}" data-period="daily">Daily</button>
         <button class="toggle-btn ${appState.period === "weekly" ? "active" : ""}" data-period="weekly">Weekly</button>
+        <button class="toggle-btn" id="compare-periods-btn">Compare</button>
       </div>
       ${buildLanguageSelect(appState.language)}
       <select id="sort-select">
@@ -404,6 +471,7 @@ function setupTrendingListeners() {
   document.getElementById("sort-select")?.addEventListener("change", (e) => {
     sortRepos(e.target.value);
   });
+  document.getElementById("compare-periods-btn")?.addEventListener("click", loadComparePeriods);
   document.getElementById("export-trending-csv")?.addEventListener("click", () => exportRepos(currentRepos, "csv", "trending"));
   document.getElementById("export-trending-json")?.addEventListener("click", () => exportRepos(currentRepos, "json", "trending"));
   document.querySelector("#app .share-btn")?.addEventListener("click", (e) => shareCurrentView(e.target));
@@ -507,6 +575,60 @@ async function loadTrendingData() {
   `;
   renderPagedList(currentRepos, document.getElementById("repo-cards"));
   initWhatsHotToggle();
+}
+
+async function loadComparePeriods() {
+  const container = document.getElementById("repo-list");
+  container.innerHTML = `<div class="loading"><div class="spinner"></div> Loading comparison...</div>`;
+
+  const [dailyData, weeklyData] = await Promise.all([
+    fetchJSON(`${API}/trending?period=daily&lang=${appState.language}&date=${appState.date}`),
+    fetchJSON(`${API}/trending?period=weekly&lang=${appState.language}&date=${appState.date}`),
+  ]);
+
+  const dailyRepos = dailyData?.repos || [];
+  const weeklyRepos = weeklyData?.repos || [];
+  const dailyNames = new Set(dailyRepos.map((r) => r.name));
+  const weeklyNames = new Set(weeklyRepos.map((r) => r.name));
+
+  function renderCompareCard(r, otherSet) {
+    const inOther = otherSet.has(r.name);
+    return `<div class="repo-card compact">
+      <div class="repo-rank">#${r.rank}</div>
+      <div style="flex:1;min-width:0">
+        <a href="${escapeHtml(r.url)}" target="_blank" rel="noopener" class="repo-name">${escapeHtml(r.name)}</a>
+        ${r.language ? `<span class="repo-lang">${escapeHtml(r.language)}</span>` : ""}
+        ${!inOther ? `<span class="badge new-badge">UNIQUE</span>` : ""}
+      </div>
+      <span style="white-space:nowrap;font-size:13px;color:var(--text-muted)">&#9733; ${formatNum(r.stars)}${r.todayStars ? ` <span style="color:var(--green)">+${formatNum(r.todayStars)}</span>` : ""}</span>
+    </div>`;
+  }
+
+  const shared = dailyRepos.filter((r) => weeklyNames.has(r.name)).length;
+
+  container.innerHTML = `
+    <div class="compare-summary">
+      <span><strong>${dailyRepos.length}</strong> daily</span>
+      <span>&middot;</span>
+      <span><strong>${weeklyRepos.length}</strong> weekly</span>
+      <span>&middot;</span>
+      <span><strong>${shared}</strong> shared</span>
+      <span>&middot;</span>
+      <span><strong>${dailyRepos.filter((r) => !weeklyNames.has(r.name)).length}</strong> daily-only</span>
+      <span>&middot;</span>
+      <span><strong>${weeklyRepos.filter((r) => !dailyNames.has(r.name)).length}</strong> weekly-only</span>
+    </div>
+    <div class="compare-columns">
+      <div class="compare-col">
+        <h3>Daily Trending</h3>
+        ${dailyRepos.length ? dailyRepos.map((r) => renderCompareCard(r, weeklyNames)).join("") : `<p style="color:var(--text-muted)">No daily data</p>`}
+      </div>
+      <div class="compare-col">
+        <h3>Weekly Trending</h3>
+        ${weeklyRepos.length ? weeklyRepos.map((r) => renderCompareCard(r, dailyNames)).join("") : `<p style="color:var(--text-muted)">No weekly data</p>`}
+      </div>
+    </div>
+  `;
 }
 
 function renderWhatsHot(repos) {
@@ -682,6 +804,15 @@ async function renderArchive() {
       ${buildViewToggle()}
       ${buildShareButton()}
       <button class="toggle-btn" id="compare-toggle">Compare</button>
+      <button class="toggle-btn" id="batch-download-btn" title="Download snapshots as zip">Download</button>
+    </div>
+    <div id="download-bar" class="compare-bar" style="display:none">
+      <span style="font-size:13px;color:var(--text-secondary)">Download range:</span>
+      <input type="date" id="dl-from" value="${archiveDate}" max="${new Date().toISOString().split("T")[0]}">
+      <span style="font-size:13px;color:var(--text-muted)">to</span>
+      <input type="date" id="dl-to" value="${archiveDate}" max="${new Date().toISOString().split("T")[0]}">
+      <button class="toggle-btn active" id="run-download">Download ZIP</button>
+      <span id="dl-status" style="font-size:12px;color:var(--text-muted)"></span>
     </div>
     <div id="compare-bar" class="compare-bar" style="display:none">
       <span style="font-size:13px;color:var(--text-secondary)">Comparing:</span>
@@ -769,6 +900,43 @@ async function renderArchive() {
       document.getElementById("archive-date-label").style.display = "";
       loadArchiveData(dateInput.value);
     }
+  });
+
+  document.getElementById("batch-download-btn")?.addEventListener("click", () => {
+    const bar = document.getElementById("download-bar");
+    const visible = bar.style.display !== "none";
+    bar.style.display = visible ? "none" : "flex";
+    document.getElementById("batch-download-btn").classList.toggle("active", !visible);
+  });
+
+  document.getElementById("run-download")?.addEventListener("click", async () => {
+    const from = document.getElementById("dl-from").value;
+    const to = document.getElementById("dl-to").value;
+    const status = document.getElementById("dl-status");
+    if (!from || !to || from > to) { status.textContent = "Invalid range"; return; }
+
+    const daysDiff = (new Date(to) - new Date(from)) / 86400000;
+    if (daysDiff > 90) { status.textContent = "Max 90 days"; return; }
+
+    status.textContent = "Fetching...";
+    const data = await fetchJSON(`${API}/archive?from=${from}&to=${to}&period=${appState.period}&lang=${appState.language}`);
+    if (!data?.snapshots?.length) { status.textContent = "No data in range"; return; }
+
+    status.textContent = `Building zip (${data.snapshots.length} files)...`;
+    const files = data.snapshots.map((s) => ({
+      name: `${s.date || "unknown"}-${appState.period}-${appState.language || "all"}.json`,
+      content: JSON.stringify(s, null, 2),
+    }));
+
+    const blob = buildZip(files);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `snacklist-archive-${from}-to-${to}.zip`;
+    a.click();
+    URL.revokeObjectURL(url);
+    status.textContent = "Downloaded!";
+    setTimeout(() => { status.textContent = ""; }, 2000);
   });
 
   document.getElementById("run-compare").addEventListener("click", () => loadCompareData());
@@ -917,12 +1085,24 @@ async function renderAnalytics() {
 
   const maxCount = frequency?.repos?.[0]?.count || 1;
   const highlights = buildHighlights(todayData);
+  const availDates = appState.index?.availableDates || [];
+  const sortedAvail = availDates.length ? [...availDates].sort() : [];
+  const defaultFrom = sortedAvail.length ? sortedAvail[Math.max(0, sortedAvail.length - 90)] : "";
+  const defaultTo = sortedAvail.length ? sortedAvail[sortedAvail.length - 1] : "";
 
   app.innerHTML = `
     ${highlights}
+    <div class="date-range-filter">
+      <label>Date Range:</label>
+      <input type="date" id="analytics-from" value="${defaultFrom}"${defaultFrom ? ` min="${sortedAvail[0]}" max="${defaultTo}"` : ""}>
+      <span>to</span>
+      <input type="date" id="analytics-to" value="${defaultTo}"${defaultTo ? ` min="${sortedAvail[0]}" max="${defaultTo}"` : ""}>
+      <button id="analytics-range-apply" class="btn-small">Apply</button>
+      <button id="analytics-range-reset" class="btn-small btn-muted">Reset</button>
+    </div>
     <div class="analytics-grid">
       <div class="analytics-card full-width">
-        <h3>Hall of Fame — Most Frequently Trending (90d)</h3>
+        <h3 id="freq-title">Hall of Fame — Most Frequently Trending (90d)</h3>
         <div class="search-box" style="margin-bottom:12px">
           <input type="text" id="freq-search" placeholder="Search repos..." autocomplete="off">
         </div>
@@ -974,17 +1154,17 @@ async function renderAnalytics() {
 
       <div class="analytics-card full-width">
         <h3>Top Newcomers (last 7 days)</h3>
-        ${renderNewcomers(frequency?.repos || [])}
+        <div id="newcomers-section">${renderNewcomers(frequency?.repos || [])}</div>
       </div>
 
       <div class="analytics-card full-width">
         <h3>Most Improved (star growth since first archive)</h3>
-        ${renderMostImproved(frequency?.repos || [])}
+        <div id="improved-section">${renderMostImproved(frequency?.repos || [])}</div>
       </div>
 
       <div class="analytics-card full-width">
         <h3>Weekly Digest</h3>
-        ${renderWeeklyDigest(frequency?.repos || [], appState.index?.availableDates || [])}
+        <div id="digest-section">${renderWeeklyDigest(frequency?.repos || [], appState.index?.availableDates || [])}</div>
       </div>
 
       <div class="analytics-card full-width">
@@ -1002,18 +1182,107 @@ async function renderAnalytics() {
   `;
 
   const allFreqRepos = frequency?.repos || [];
+
+  function applyDateRange(from, to) {
+    const rangedRepos = filterReposByDateRange(allFreqRepos, from, to);
+    const rangedMax = rangedRepos[0]?.count || 1;
+    const rangedDates = sortedAvail.filter((d) => d >= from && d <= to);
+    const rangedStreaks = filterStreaksByDateRange(streaks, from, to);
+
+    document.getElementById("freq-list").innerHTML = renderFrequencyList(rangedRepos, rangedMax, rangedDates);
+
+    const currentEl = document.querySelector(".analytics-card:nth-child(2)");
+    if (currentEl) {
+      const streakHtml = (rangedStreaks?.current || []).length
+        ? rangedStreaks.current.slice(0, 15).map((s) => `
+            <div class="streak-row">
+              <a href="https://github.com/${escapeHtml(s.name)}" target="_blank" rel="noopener">${escapeHtml(s.name)}</a>
+              <span class="streak-badge">${s.streak} days</span>
+            </div>`).join("")
+        : `<p style="color:var(--text-muted);font-size:14px">No active streaks in range</p>`;
+      currentEl.innerHTML = `<h3>Current Streaks</h3>${streakHtml}`;
+    }
+
+    const allTimeEl = document.querySelector(".analytics-card:nth-child(3)");
+    if (allTimeEl) {
+      const allTimeHtml = (rangedStreaks?.allTime || []).length
+        ? rangedStreaks.allTime.slice(0, 15).map((s) => `
+            <div class="streak-row">
+              <div>
+                <a href="https://github.com/${escapeHtml(s.name)}" target="_blank" rel="noopener">${escapeHtml(s.name)}</a>
+                <div style="font-size:11px;color:var(--text-muted)">${s.from} — ${s.to}</div>
+              </div>
+              <span class="streak-badge">${s.longestStreak} days</span>
+            </div>`).join("")
+        : `<p style="color:var(--text-muted);font-size:14px">No streaks in range</p>`;
+      allTimeEl.innerHTML = `<h3>All-Time Longest Streaks</h3>${allTimeHtml}`;
+    }
+
+    const newcomersEl = document.getElementById("newcomers-section");
+    if (newcomersEl) newcomersEl.innerHTML = renderNewcomers(rangedRepos);
+
+    const improvedEl = document.getElementById("improved-section");
+    if (improvedEl) improvedEl.innerHTML = renderMostImproved(rangedRepos);
+
+    const digestEl = document.getElementById("digest-section");
+    if (digestEl) digestEl.innerHTML = renderWeeklyDigest(rangedRepos, rangedDates);
+
+    const label = document.getElementById("freq-title");
+    if (label) label.textContent = `Hall of Fame — Most Frequently Trending (${from} to ${to})`;
+  }
+
+  document.getElementById("analytics-range-apply")?.addEventListener("click", () => {
+    const from = document.getElementById("analytics-from").value;
+    const to = document.getElementById("analytics-to").value;
+    if (from && to && from <= to) applyDateRange(from, to);
+  });
+
+  document.getElementById("analytics-range-reset")?.addEventListener("click", () => {
+    document.getElementById("analytics-from").value = defaultFrom;
+    document.getElementById("analytics-to").value = defaultTo;
+    const max = allFreqRepos[0]?.count || 1;
+    document.getElementById("freq-list").innerHTML = renderFrequencyList(allFreqRepos, max, sortedAvail);
+    const label = document.getElementById("freq-title");
+    if (label) label.textContent = "Hall of Fame — Most Frequently Trending (90d)";
+  });
+
   document.getElementById("freq-search")?.addEventListener("input", (e) => {
+    const from = document.getElementById("analytics-from").value;
+    const to = document.getElementById("analytics-to").value;
+    const baseRepos = (from && to && from <= to) ? filterReposByDateRange(allFreqRepos, from, to) : allFreqRepos;
     const q = e.target.value.toLowerCase();
     const filtered = q
-      ? allFreqRepos.filter((r) => r.name.toLowerCase().includes(q))
-      : allFreqRepos;
-    const max = filtered[0]?.count || allFreqRepos[0]?.count || 1;
+      ? baseRepos.filter((r) => r.name.toLowerCase().includes(q))
+      : baseRepos;
+    const max = filtered[0]?.count || baseRepos[0]?.count || 1;
+    const dates = (from && to && from <= to) ? sortedAvail.filter((d) => d >= from && d <= to) : sortedAvail;
     document.getElementById("freq-list").innerHTML = renderFrequencyList(
       filtered.slice(0, 20),
       max,
-      appState.index?.availableDates
+      dates
     );
   });
+}
+
+function filterReposByDateRange(repos, from, to) {
+  return repos
+    .map((r) => {
+      if (!r.dates) return null;
+      const filtered = r.dates.filter((d) => d >= from && d <= to);
+      if (!filtered.length) return null;
+      return { ...r, dates: filtered, count: filtered.length, firstSeen: filtered[0], lastSeen: filtered[filtered.length - 1] };
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.count - a.count);
+}
+
+function filterStreaksByDateRange(streaks, from, to) {
+  if (!streaks) return streaks;
+  const filterList = (list) =>
+    (list || []).filter(
+      (s) => (s.from || s.firstSeen || "") <= to && (s.to || s.lastSeen || "") >= from
+    );
+  return { current: filterList(streaks.current), allTime: filterList(streaks.allTime) };
 }
 
 function buildHighlights(todayData) {

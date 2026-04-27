@@ -69,3 +69,6 @@
 - URL hash sync: filter/sort/date/period/language changes update the hash in real-time, enabling browser back/forward navigation with suppressed re-render on self-initiated changes
 - Scraper health dashboard: orchestrator uploads health.json with scrape metadata, /api/health endpoint serves it, analytics page shows last scrape time/duration/success/fail/languages in a grid, 2 tests
 - Health alerts: dismissible banner at top of page when scraper hasn't run in >24h (orange warning) or >48h (red error), fetches /api/health on init
+- Analytics date range selector: from/to date pickers filter frequency hall of fame, streaks, newcomers, most improved, and weekly digest to a custom window; search respects active range; reset button restores defaults
+- Compare periods: Compare button on trending shows daily and weekly side-by-side in two columns with shared/unique counts and UNIQUE badges for repos only in one period
+- Archive batch download: Download button on archive reveals date range picker, fetches snapshots via archive API, builds zip client-side with CRC32 and triggers download; max 90 days
