@@ -34,12 +34,20 @@ export async function computeAnalytics() {
         description: repo.description,
         language: repo.language,
         maxStars: 0,
+        firstStars: repo.stars || 0,
+        latestStars: repo.stars || 0,
         dates: [],
       };
       entry.count++;
       entry.dates.push(date);
       entry.lastSeen = date > entry.lastSeen ? date : entry.lastSeen;
-      entry.firstSeen = date < entry.firstSeen ? date : entry.firstSeen;
+      if (date < entry.firstSeen) {
+        entry.firstSeen = date;
+        entry.firstStars = repo.stars || 0;
+      }
+      if (date >= entry.lastSeen) {
+        entry.latestStars = repo.stars || 0;
+      }
       entry.maxStars = Math.max(entry.maxStars, repo.todayStars || 0);
       if (repo.description) entry.description = repo.description;
       if (repo.language) entry.language = repo.language;

@@ -49,3 +49,6 @@
 - Analytics weekly digest: ISO week breakdown showing repos/langs/days per week with top repo links
 - Performance: paginated repo list (25 per page) with "Show more" button on trending and archive pages
 - Share button: copy link to current view (archive date, period, language filters) to clipboard with "Copied!" feedback
+- Smooth page transitions: fade out/in (150ms) on route changes, respects prefers-reduced-motion
+- What's Hot section: top 5 repos by star jumps shown as horizontal scrollable cards above the trending list
+- Star growth on repo cards and detail page: shows star count change since first archive appearance, analytics pipeline tracks firstStars/latestStars

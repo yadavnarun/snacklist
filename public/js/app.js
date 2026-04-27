@@ -305,6 +305,7 @@ function renderRepoCard(repo) {
         <div class="repo-meta">
           ${repo.language ? `<span>${langDot} ${escapeHtml(repo.language)}</span>` : ""}
           <span>&#9733; ${formatNum(repo.stars)}</span>
+          ${repo.starGrowth ? `<span class="star-growth ${repo.starGrowth > 0 ? "up" : "down"}" title="Star change since first archived">${repo.starGrowth > 0 ? "+" : ""}${formatNum(repo.starGrowth)}</span>` : ""}
           <span>&#9741; ${formatNum(repo.forks)}</span>
         </div>
         ${avatars ? `<div class="repo-avatars">${avatars}</div>` : ""}
@@ -437,13 +438,14 @@ async function loadTrendingData() {
   yesterday.setDate(yesterday.getDate() - 1);
   const yesterdayStr = yesterday.toISOString().split("T")[0];
 
-  const [data, prevData] = await Promise.all([
+  const [data, prevData, freqData] = await Promise.all([
     fetchJSON(
       `${API}/trending?period=${appState.period}&lang=${appState.language}&date=${appState.date}`
     ),
     fetchJSON(
       `${API}/trending?period=${appState.period}&lang=${appState.language}&date=${yesterdayStr}`
     ),
+    fetchJSON(`${API}/analytics?type=frequency`),
   ]);
 
   if (!data?.repos?.length) {
@@ -458,24 +460,51 @@ async function loadTrendingData() {
   }
 
   const prevMap = new Map((prevData?.repos || []).map((r) => [r.name, r]));
+  const freqMap = new Map((freqData?.repos || []).map((r) => [r.name, r]));
   currentRepos = data.repos.map((r) => {
     const prev = prevMap.get(r.name);
+    const freq = freqMap.get(r.name);
+    const starGrowth = freq?.firstStars != null && freq?.latestStars != null && freq.latestStars !== freq.firstStars
+      ? freq.latestStars - freq.firstStars : null;
     return {
       ...r,
       isNew: prevData?.repos?.length > 0 && !prev,
       rankChange: prev ? prev.rank - r.rank : 0,
+      starGrowth,
     };
   });
 
   const periodLabel = appState.period === "daily" ? "today" : "this week";
   const newCount = currentRepos.filter((r) => r.isNew).length;
   container.innerHTML = `
+    ${renderWhatsHot(currentRepos)}
     <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px">
       ${currentRepos.length} repos trending ${periodLabel}${newCount > 0 ? ` &middot; <span style="color:var(--green)">${newCount} new</span>` : ""}
     </p>
     <div id="repo-cards"></div>
   `;
   renderPagedList(currentRepos, document.getElementById("repo-cards"));
+}
+
+function renderWhatsHot(repos) {
+  const hot = repos
+    .filter((r) => r.todayStars > 0)
+    .sort((a, b) => b.todayStars - a.todayStars)
+    .slice(0, 5);
+  if (hot.length === 0) return "";
+  const cards = hot
+    .map(
+      (r) => `<a href="${escapeHtml(r.url)}" target="_blank" rel="noopener" class="hot-card">
+        <span class="hot-stars">&#9733; ${formatNum(r.todayStars)}</span>
+        <span class="hot-name">${escapeHtml(r.name)}</span>
+        ${r.language ? `<span class="hot-lang">${escapeHtml(r.language)}</span>` : ""}
+      </a>`
+    )
+    .join("");
+  return `<div class="whats-hot">
+    <h3 class="whats-hot-title">What's Hot</h3>
+    <div class="hot-cards">${cards}</div>
+  </div>`;
 }
 
 const PAGE_SIZE = 25;
@@ -1115,6 +1144,7 @@ async function renderRepoDetail(params) {
           <span>Trended <strong>${repo.count}</strong> day${repo.count !== 1 ? "s" : ""}</span>
           <span>First seen: ${repo.firstSeen}</span>
           <span>Last seen: ${repo.lastSeen}</span>
+          ${repo.firstStars != null && repo.latestStars != null && repo.latestStars !== repo.firstStars ? `<span class="star-growth ${repo.latestStars > repo.firstStars ? "up" : "down"}">&#9733; ${formatNum(repo.firstStars)} &rarr; ${formatNum(repo.latestStars)} (${repo.latestStars > repo.firstStars ? "+" : ""}${formatNum(repo.latestStars - repo.firstStars)})</span>` : ""}
         </div>
         ${repo.dates?.length ? `
           <div style="margin:16px 0">
@@ -1165,9 +1195,27 @@ function route() {
     else link.removeAttribute("aria-current");
   });
 
+  const app = document.getElementById("app");
   const renderMap = { archive: renderArchive, analytics: renderAnalytics, repo: () => renderRepoDetail(params) };
   const render = renderMap[page] || renderTrending;
-  render().catch((err) => showError("app", err.message || "Failed to load page. Please try again."));
+
+  app.classList.add("page-transition");
+  app.classList.add("page-fade-out");
+
+  const proceed = () => {
+    render()
+      .then(() => { app.classList.remove("page-fade-out"); })
+      .catch((err) => {
+        showError("app", err.message || "Failed to load page. Please try again.");
+        app.classList.remove("page-fade-out");
+      });
+  };
+
+  if (getComputedStyle(app).transitionDuration === "0s") {
+    proceed();
+  } else {
+    setTimeout(proceed, 150);
+  }
 }
 
 async function init() {

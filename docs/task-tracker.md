@@ -5,9 +5,9 @@ Read ONLY this file before each iteration. Check done-tasks.md only if unsure wh
 
 ## TBD
 
-- Trending page: "What's hot" section showing repos with biggest star jumps today
 - Analytics: language trend sparklines (mini line charts per language over time)
 - Scraper health dashboard: show last scrape time, success/failure count, languages scraped
-- Smooth page transitions (fade in/out between route changes)
-- Repo card: show star count change since first appearance in archive
+- Lazy load avatars with IntersectionObserver for better scroll performance
+- Trending page: collapsible "What's Hot" section with localStorage preference
+- 404 page: friendly fallback for unknown hash routes
 

@@ -239,6 +239,16 @@ a:hover { text-decoration: underline; }
   padding: 0 20px 40px;
 }
 
+.page-transition {
+  transition: opacity 0.15s ease;
+}
+.page-fade-out {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-transition { transition: none; }
+}
+
 .controls {
   display: flex;
   gap: 12px;
@@ -436,6 +446,9 @@ select:focus, input[type="date"]:focus {
   flex-wrap: wrap;
 }
 .repo-meta span { display: flex; align-items: center; gap: 4px; }
+.star-growth { font-weight: 600; }
+.star-growth.up { color: var(--green); }
+.star-growth.down { color: var(--red); }
 .lang-dot {
   width: 10px;
   height: 10px;
@@ -648,6 +661,56 @@ select:focus, input[type="date"]:focus {
   transition: background 0.15s;
 }
 .load-more-btn:hover { background: var(--surface-hover); }
+
+.whats-hot {
+  margin-bottom: 16px;
+}
+.whats-hot-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+.hot-cards {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  -webkit-overflow-scrolling: touch;
+}
+.hot-card {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  text-decoration: none;
+  color: inherit;
+  min-width: 140px;
+  transition: border-color 0.15s;
+}
+.hot-card:hover { border-color: var(--accent); }
+.hot-stars {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--orange, #e8890c);
+}
+.hot-name {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 180px;
+}
+.hot-lang {
+  font-size: 11px;
+  color: var(--text-muted);
+}
 
 .repo-history-link {
   display: block;
