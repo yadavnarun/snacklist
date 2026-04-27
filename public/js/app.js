@@ -970,6 +970,11 @@ async function renderAnalytics() {
       </div>
 
       <div class="analytics-card full-width">
+        <h3>Most Improved (star growth since first archive)</h3>
+        ${renderMostImproved(frequency?.repos || [])}
+      </div>
+
+      <div class="analytics-card full-width">
         <h3>Weekly Digest</h3>
         ${renderWeeklyDigest(frequency?.repos || [], appState.index?.availableDates || [])}
       </div>
@@ -1108,6 +1113,30 @@ function renderNewcomers(repos) {
       </div>
     </div>
   `).join("");
+}
+
+function renderMostImproved(repos) {
+  const improved = repos
+    .filter((r) => r.firstStars != null && r.latestStars != null && r.latestStars > r.firstStars)
+    .map((r) => ({ ...r, growth: r.latestStars - r.firstStars }))
+    .sort((a, b) => b.growth - a.growth)
+    .slice(0, 10);
+
+  if (!improved.length) return `<p style="color:var(--text-muted);font-size:14px">Not enough data yet</p>`;
+
+  const maxGrowth = improved[0].growth;
+  return improved.map((r) => {
+    const pct = ((r.growth / maxGrowth) * 100).toFixed(1);
+    return `<div class="improved-row">
+      <div class="improved-info">
+        <a href="#/repo?name=${encodeURIComponent(r.name)}">${escapeHtml(r.name)}</a>
+        ${r.language ? `<span class="freq-lang">${escapeHtml(r.language)}</span>` : ""}
+      </div>
+      <div class="improved-bar-track"><div class="improved-bar-fill" style="width:${pct}%"></div></div>
+      <span class="improved-delta">+${formatNum(r.growth)}</span>
+      <span style="font-size:11px;color:var(--text-muted)">${formatNum(r.firstStars)} &rarr; ${formatNum(r.latestStars)}</span>
+    </div>`;
+  }).join("");
 }
 
 function renderSparkline(dates, allDates) {

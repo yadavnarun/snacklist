@@ -64,3 +64,5 @@
 - Archive day stats: summary bar showing total stars, daily star delta, and repo count above the archive repo list
 - Language bar chart: horizontal bars below the donut chart showing top languages by repo count with proportional fill and animated width transitions
 - Table view toggle: Cards/Table switch on trending and archive pages, compact table shows rank/name/lang/stars/today/forks, preference persisted in localStorage
+- Sticky controls: filter/sort bar stays fixed at top when scrolling, uses page background color, z-index 50, disabled in print
+- Most improved section: analytics page shows top 10 repos by star growth (firstStars→latestStars) with proportional green bars and delta counts

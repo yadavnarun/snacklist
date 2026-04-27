@@ -255,6 +255,11 @@ a:hover { text-decoration: underline; }
   align-items: center;
   flex-wrap: wrap;
   margin-bottom: 20px;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--bg);
+  padding: 12px 0;
 }
 .toggle-group {
   display: flex;
@@ -859,6 +864,42 @@ select:focus, input[type="date"]:focus {
   color: var(--text);
 }
 
+.improved-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.improved-row:last-child { border-bottom: none; }
+.improved-info {
+  min-width: 180px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.improved-info a { color: var(--accent); text-decoration: none; font-size: 13px; }
+.improved-info a:hover { text-decoration: underline; }
+.improved-bar-track {
+  flex: 1;
+  height: 12px;
+  background: var(--border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.improved-bar-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--green);
+}
+.improved-delta {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--green);
+  min-width: 50px;
+  text-align: right;
+}
+
 .repo-history-link {
   display: block;
   font-size: 11px;
@@ -1010,7 +1051,7 @@ kbd {
   .compare-bar, #compare-toggle, .modal-overlay,
   .load-more-btn, .heatmap { display: none !important; }
   .main { padding: 0; margin: 0 auto; max-width: 100%; }
-  .controls { flex-wrap: wrap; gap: 8px; border: none; padding: 0; margin-bottom: 12px; }
+  .controls { flex-wrap: wrap; gap: 8px; border: none; padding: 0; margin-bottom: 12px; position: static; }
   .repo-card { break-inside: avoid; border: 1px solid #ccc; margin-bottom: 6px; padding: 10px; }
   .repo-card:hover { border-color: #ccc; }
   .repo-avatars { display: none; }
