@@ -1187,6 +1187,9 @@ async function renderAnalytics() {
       <input type="date" id="analytics-to" value="${defaultTo}"${defaultTo ? ` min="${sortedAvail[0]}" max="${defaultTo}"` : ""}>
       <button id="analytics-range-apply" class="btn-small">Apply</button>
       <button id="analytics-range-reset" class="btn-small btn-muted">Reset</button>
+      <span style="flex:1"></span>
+      <button id="export-freq-csv" class="btn-small btn-muted">Export Frequency CSV</button>
+      <button id="export-streaks-csv" class="btn-small btn-muted">Export Streaks CSV</button>
     </div>
     <div class="analytics-grid">
       <div class="analytics-card full-width">
@@ -1354,6 +1357,39 @@ async function renderAnalytics() {
       max,
       dates
     );
+  });
+
+  document.getElementById("export-freq-csv")?.addEventListener("click", () => {
+    const from = document.getElementById("analytics-from").value;
+    const to = document.getElementById("analytics-to").value;
+    const repos = (from && to && from <= to) ? filterReposByDateRange(allFreqRepos, from, to) : allFreqRepos;
+    const csvEsc = (v) => `"${String(v || "").replace(/"/g, '""')}"`;
+    const rows = ["Name,Language,Description,Count,First Seen,Last Seen"];
+    for (const r of repos) rows.push(`${csvEsc(r.name)},${csvEsc(r.language)},${csvEsc(r.description)},${r.count},${r.firstSeen},${r.lastSeen}`);
+    const blob = new Blob([rows.join("\n")], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `frequency-${from || "all"}-to-${to || "all"}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById("export-streaks-csv")?.addEventListener("click", () => {
+    const from = document.getElementById("analytics-from").value;
+    const to = document.getElementById("analytics-to").value;
+    const rangedStreaks = (from && to && from <= to) ? filterStreaksByDateRange(streaks, from, to) : streaks;
+    const csvEsc = (v) => `"${String(v || "").replace(/"/g, '""')}"`;
+    const rows = ["Type,Name,Streak Days,From,To"];
+    for (const s of rangedStreaks?.current || []) rows.push(`Current,${csvEsc(s.name)},${s.streak},${s.from || ""},${s.to || ""}`);
+    for (const s of rangedStreaks?.allTime || []) rows.push(`All-Time,${csvEsc(s.name)},${s.longestStreak},${s.from},${s.to}`);
+    const blob = new Blob([rows.join("\n")], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `streaks-${from || "all"}-to-${to || "all"}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   });
 }
 
@@ -1718,7 +1754,10 @@ async function renderRepoDetail(params) {
       <a href="#/" style="color:var(--accent);font-size:13px">&larr; Back to trending</a>
     </div>
     <div class="repo-detail-header">
-      <h2><a href="https://github.com/${escapeHtml(name)}" target="_blank" rel="noopener">${escapeHtml(name)}</a></h2>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <h2 style="margin:0"><a href="https://github.com/${escapeHtml(name)}" target="_blank" rel="noopener">${escapeHtml(name)}</a></h2>
+        <button class="bookmark-btn" data-repo="${escapeHtml(name)}">${isBookmarked(name) ? "★ Unwatch" : "☆ Watch"}</button>
+      </div>
       ${repo ? `
         <p style="color:var(--text-secondary);margin:4px 0">${escapeHtml(repo.description || "")}</p>
         <div class="repo-meta" style="margin:8px 0">
@@ -1786,9 +1825,14 @@ async function renderBookmarks() {
 
   app.innerHTML = `
     <h2 style="font-size:18px;margin-bottom:8px">Bookmarks</h2>
-    <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px">
-      ${bookmarks.length} watched repo${bookmarks.length !== 1 ? "s" : ""}${trendingCount > 0 ? ` &middot; <span style="color:var(--green)">${trendingCount} trending now</span>` : ""}
-    </p>
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:wrap">
+      <span style="font-size:13px;color:var(--text-muted)">
+        ${bookmarks.length} watched repo${bookmarks.length !== 1 ? "s" : ""}${trendingCount > 0 ? ` &middot; <span style="color:var(--green)">${trendingCount} trending now</span>` : ""}
+      </span>
+      <span style="flex:1"></span>
+      <button class="btn-small btn-muted" id="export-bookmarks">Export</button>
+      <label class="btn-small btn-muted" style="cursor:pointer">Import <input type="file" id="import-bookmarks" accept=".json" style="display:none"></label>
+    </div>
     <div class="bookmarks-list">
       ${rows.map((r) => `
         <div class="bookmark-row">
@@ -1807,6 +1851,36 @@ async function renderBookmarks() {
       `).join("")}
     </div>
   `;
+
+  document.getElementById("export-bookmarks")?.addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(getBookmarks(), null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "snacklist-bookmarks.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById("import-bookmarks")?.addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const imported = JSON.parse(reader.result);
+        if (!Array.isArray(imported) || !imported.every((n) => typeof n === "string")) throw new Error();
+        const current = getBookmarks();
+        const merged = [...new Set([...current, ...imported])];
+        localStorage.setItem("bookmarks", JSON.stringify(merged));
+        updateBookmarkBadge();
+        renderBookmarks();
+      } catch {
+        alert("Invalid bookmarks file. Expected a JSON array of repo names.");
+      }
+    };
+    reader.readAsText(file);
+  });
 }
 
 async function renderNotFound() {

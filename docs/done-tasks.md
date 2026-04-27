@@ -85,3 +85,6 @@
 - Bookmarks page: #/bookmarks route showing all watched repos with trending status badge, last-seen/first-seen dates, trend count, unwatch button; empty state with guidance
 - Search results stats: total count and elapsed time shown at top of search dropdown, timing also shown on empty results
 - Bookmarks nav link: desktop and mobile nav links to #/bookmarks with count badge pill, updates on bookmark toggle, bookmark icon in bottom nav
+- Repo detail bookmark: Watch/Unwatch button in detail page header next to repo name, uses existing delegated click handler
+- Analytics export: frequency CSV and streaks CSV download buttons on analytics page, respects active date range filter, proper CSV escaping
+- Bookmark import/export: Export downloads JSON array, Import merges with existing via file picker, validates format, re-renders page and updates badge
