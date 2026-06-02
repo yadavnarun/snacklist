@@ -20,7 +20,7 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
 
-  if (url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/api/bookmarks")) {
+  if (url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/api/bookmarks") || url.pathname.startsWith("/api/github-star")) {
     return;
   }
 

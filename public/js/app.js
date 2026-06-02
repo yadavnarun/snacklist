@@ -403,11 +403,20 @@ function getBookmarks() {
 function toggleBookmark(name) {
   const bm = getBookmarks();
   const idx = bm.indexOf(name);
-  if (idx >= 0) bm.splice(idx, 1); else bm.push(name);
+  const added = idx < 0;
+  if (added) bm.push(name); else bm.splice(idx, 1);
   localStorage.setItem("bookmarks", JSON.stringify(bm));
   updateBookmarkBadge();
-  if (appState.user) pushBookmarks();
-  return idx < 0;
+  if (appState.user) {
+    pushBookmarks();
+    fetch("/api/github-star", {
+      method: added ? "PUT" : "DELETE",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ repo: name }),
+    }).catch(() => {});
+  }
+  return added;
 }
 
 function updateTrendingBadge(count) {

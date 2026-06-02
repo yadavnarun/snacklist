@@ -1,5 +1,26 @@
 import { signJWT, parseCookie, setSessionCookie } from "../../lib/auth.js";
 
+async function fetchAllStars(token) {
+  const repos = [];
+  let page = 1;
+  while (true) {
+    const res = await fetch(`https://api.github.com/user/starred?per_page=100&page=${page}`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "User-Agent": "Snacklist",
+      },
+    });
+    if (!res.ok) break;
+    const batch = await res.json();
+    if (!batch.length) break;
+    for (const r of batch) repos.push(r.full_name);
+    if (batch.length < 100) break;
+    page++;
+  }
+  return repos;
+}
+
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
@@ -32,9 +53,11 @@ export async function onRequestGet({ request, env }) {
     return new Response(`OAuth error: ${tokenData.error_description || tokenData.error}`, { status: 400 });
   }
 
+  const accessToken = tokenData.access_token;
+
   const userRes = await fetch("https://api.github.com/user", {
     headers: {
-      Authorization: `Bearer ${tokenData.access_token}`,
+      Authorization: `Bearer ${accessToken}`,
       Accept: "application/vnd.github+json",
       "User-Agent": "Snacklist",
     },
@@ -48,13 +71,35 @@ export async function onRequestGet({ request, env }) {
   const { id: github_id, login: username, avatar_url } = ghUser;
 
   await env.DB.prepare(
-    `INSERT INTO users (github_id, username, avatar_url, last_login)
-     VALUES (?, ?, ?, datetime('now'))
+    `INSERT INTO users (github_id, username, avatar_url, access_token, last_login)
+     VALUES (?, ?, ?, ?, datetime('now'))
      ON CONFLICT(github_id) DO UPDATE SET
        username = excluded.username,
        avatar_url = excluded.avatar_url,
+       access_token = excluded.access_token,
        last_login = datetime('now')`
-  ).bind(github_id, username, avatar_url).run();
+  ).bind(github_id, username, avatar_url, accessToken).run();
+
+  const stars = await fetchAllStars(accessToken);
+
+  if (stars.length) {
+    const { results: existing } = await env.DB.prepare(
+      "SELECT repo_name FROM bookmarks WHERE github_id = ?"
+    ).bind(github_id).all();
+    const existingSet = new Set(existing.map((r) => r.repo_name));
+    const newStars = stars.filter((name) => !existingSet.has(name));
+    if (newStars.length) {
+      const stmts = newStars.map((repo) =>
+        env.DB.prepare(
+          "INSERT OR IGNORE INTO bookmarks (github_id, repo_name) VALUES (?, ?)"
+        ).bind(github_id, repo)
+      );
+      const BATCH_SIZE = 50;
+      for (let i = 0; i < stmts.length; i += BATCH_SIZE) {
+        await env.DB.batch(stmts.slice(i, i + BATCH_SIZE));
+      }
+    }
+  }
 
   const jwt = await signJWT(
     { sub: github_id, username, avatar: avatar_url },

@@ -1,4 +1,4 @@
-const MUTATION_ALLOWED = ["/api/auth/", "/api/bookmarks", "/api/_seed"];
+const MUTATION_ALLOWED = ["/api/auth/", "/api/bookmarks", "/api/github-star", "/api/_seed"];
 
 export async function onRequest({ request, next }) {
   if (request.method === "OPTIONS") {

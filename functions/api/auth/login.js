@@ -13,7 +13,7 @@ export async function onRequestGet({ env }) {
   const params = new URLSearchParams({
     client_id: clientId,
     redirect_uri: `${env.SITE_URL || "https://snacklist.narun.in"}/api/auth/callback`,
-    scope: "read:user",
+    scope: "read:user public_repo",
     state,
   });
 
