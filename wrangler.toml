@@ -9,4 +9,4 @@ bucket_name = "github-trending-archive"
 [[d1_databases]]
 binding = "DB"
 database_name = "snacklist-db"
-database_id = "local"
+database_id = "24af787b-bbdc-408e-8626-efe7e890a0a1"
