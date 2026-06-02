@@ -1,5 +1,37 @@
 import { signJWT, parseCookie, setSessionCookie } from "../../lib/auth.js";
 
+const GH_GRAPHQL = "https://api.github.com/graphql";
+
+async function graphql(token, query, variables = {}) {
+  const res = await fetch(GH_GRAPHQL, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      "User-Agent": "Snacklist",
+    },
+    body: JSON.stringify({ query, variables }),
+  });
+  return res.json();
+}
+
+async function ensureSnacklistList(token, env, githubId) {
+  const existing = await graphql(token, `{ viewer { lists(first: 20) { nodes { id name } } } }`);
+  const found = existing.data?.viewer?.lists?.nodes?.find((l) => l.name === "snacklist");
+  if (found) {
+    await env.DB.prepare("UPDATE users SET github_list_id = ? WHERE github_id = ?").bind(found.id, githubId).run();
+    return found.id;
+  }
+  const created = await graphql(token, `mutation($name: String!, $desc: String) {
+    createUserList(input: { name: $name, description: $desc }) { list { id } }
+  }`, { name: "snacklist", desc: "Bookmarks synced from snacklist.narun.in" });
+  const listId = created.data?.createUserList?.list?.id;
+  if (listId) {
+    await env.DB.prepare("UPDATE users SET github_list_id = ? WHERE github_id = ?").bind(listId, githubId).run();
+  }
+  return listId;
+}
+
 async function fetchAllStars(token) {
   const repos = [];
   let page = 1;
@@ -79,6 +111,8 @@ export async function onRequestGet({ request, env }) {
        access_token = excluded.access_token,
        last_login = datetime('now')`
   ).bind(github_id, username, avatar_url, accessToken).run();
+
+  await ensureSnacklistList(accessToken, env, github_id);
 
   const stars = await fetchAllStars(accessToken);
 
