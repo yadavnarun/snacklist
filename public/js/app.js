@@ -130,6 +130,8 @@ let appState = {
   date: new Date().toISOString().split("T")[0],
   index: null,
   summary: null,
+  user: null,
+  syncStatus: "idle",
 };
 
 const fetchCache = new Map();
@@ -404,6 +406,7 @@ function toggleBookmark(name) {
   if (idx >= 0) bm.splice(idx, 1); else bm.push(name);
   localStorage.setItem("bookmarks", JSON.stringify(bm));
   updateBookmarkBadge();
+  if (appState.user) pushBookmarks();
   return idx < 0;
 }
 
@@ -424,6 +427,118 @@ function updateBookmarkBadge() {
 
 function isBookmarked(name) {
   return getBookmarks().includes(name);
+}
+
+async function checkAuth() {
+  try {
+    const res = await fetch("/api/auth/me", { credentials: "same-origin" });
+    if (res.ok) {
+      appState.user = await res.json();
+      return true;
+    }
+  } catch {}
+  appState.user = null;
+  return false;
+}
+
+async function syncBookmarks() {
+  if (!appState.user) return;
+  appState.syncStatus = "syncing";
+  updateSyncIndicator();
+  try {
+    const res = await fetch("/api/bookmarks", { credentials: "same-origin" });
+    if (!res.ok) throw new Error("fetch failed");
+    const data = await res.json();
+    const remoteNames = data.bookmarks.map((b) => b.repo_name);
+    const localNames = getBookmarks();
+    const merged = [...new Set([...localNames, ...remoteNames])];
+    localStorage.setItem("bookmarks", JSON.stringify(merged));
+    updateBookmarkBadge();
+    const putRes = await fetch("/api/bookmarks", {
+      method: "PUT",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ bookmarks: merged }),
+    });
+    if (!putRes.ok) throw new Error("put failed");
+    appState.syncStatus = "synced";
+  } catch {
+    appState.syncStatus = "error";
+  }
+  updateSyncIndicator();
+}
+
+async function pushBookmarks() {
+  if (!appState.user) return;
+  appState.syncStatus = "syncing";
+  updateSyncIndicator();
+  try {
+    const res = await fetch("/api/bookmarks", {
+      method: "PUT",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ bookmarks: getBookmarks() }),
+    });
+    appState.syncStatus = res.ok ? "synced" : "error";
+  } catch {
+    appState.syncStatus = "error";
+  }
+  updateSyncIndicator();
+}
+
+function updateSyncIndicator() {
+  const el = document.getElementById("sync-indicator");
+  if (!el) return;
+  const icons = { idle: "", syncing: "⟳", synced: "✓", error: "!" };
+  const classes = { idle: "", syncing: "sync-spinning", synced: "sync-ok", error: "sync-err" };
+  el.textContent = icons[appState.syncStatus] || "";
+  el.className = `sync-indicator ${classes[appState.syncStatus] || ""}`;
+  el.title = appState.syncStatus === "error" ? "Sync failed — click to retry" : `Bookmarks ${appState.syncStatus}`;
+}
+
+async function handleLogout() {
+  await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+  appState.user = null;
+  appState.syncStatus = "idle";
+  updateAuthUI();
+  const { page } = parseHash();
+  if (page === "bookmarks") renderBookmarks();
+}
+
+function updateAuthUI() {
+  const navContainer = document.querySelector(".nav");
+  const existingAuth = document.getElementById("auth-nav");
+  if (existingAuth) existingAuth.remove();
+
+  const el = document.createElement("div");
+  el.id = "auth-nav";
+  el.className = "auth-nav";
+
+  if (appState.user) {
+    el.innerHTML = `
+      <div class="auth-user" id="auth-user-toggle">
+        <img src="${escapeHtml(appState.user.avatar_url)}?s=48" alt="${escapeHtml(appState.user.username)}" class="auth-avatar">
+        <span class="auth-username">${escapeHtml(appState.user.username)}</span>
+      </div>
+      <div class="auth-dropdown" id="auth-dropdown" hidden>
+        <div class="auth-dropdown-info">Signed in as <strong>${escapeHtml(appState.user.username)}</strong></div>
+        <button class="auth-dropdown-btn" id="auth-logout-btn">Sign out</button>
+      </div>
+    `;
+  } else {
+    el.innerHTML = `<a href="/api/auth/login" class="auth-signin-btn">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"></path></svg>
+      Sign in
+    </a>`;
+  }
+
+  navContainer.appendChild(el);
+
+  document.getElementById("auth-user-toggle")?.addEventListener("click", () => {
+    const dd = document.getElementById("auth-dropdown");
+    if (dd) dd.hidden = !dd.hidden;
+  });
+  document.getElementById("auth-logout-btn")?.addEventListener("click", handleLogout);
 }
 
 function renderSkeletonCards(count = 5) {
@@ -2158,7 +2273,7 @@ async function renderBookmarks() {
   rows.sort(sortFns[savedSort] || sortFns.trending);
 
   app.innerHTML = `
-    <h2 class="page-title">Bookmarks</h2>
+    <h2 class="page-title">Bookmarks ${appState.user ? '<span id="sync-indicator" class="sync-indicator"></span>' : ''}</h2>
     <div class="controls">
       <span class="text-sm text-muted">
         ${bookmarks.length} watched repo${bookmarks.length !== 1 ? "s" : ""}${trendingCount > 0 ? ` &middot; <span class="diff-added">${trendingCount} trending now</span>` : ""}
@@ -2191,6 +2306,13 @@ async function renderBookmarks() {
         </div>
       `).join("")}
     </div>
+    ${!appState.user && bookmarks.length >= 3 && !localStorage.getItem("sync-hint-dismissed") ? `
+      <div class="sync-hint" id="sync-hint">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"></path></svg>
+        <a href="/api/auth/login">Sign in with GitHub</a> to sync bookmarks across devices
+        <button class="sync-hint-close" id="sync-hint-close" aria-label="Dismiss">&times;</button>
+      </div>
+    ` : ""}
   `;
 
   document.getElementById("export-bookmarks")?.addEventListener("click", () => {
@@ -2234,6 +2356,13 @@ async function renderBookmarks() {
     };
     reader.readAsText(file);
   });
+
+  document.getElementById("sync-hint-close")?.addEventListener("click", () => {
+    localStorage.setItem("sync-hint-dismissed", "1");
+    document.getElementById("sync-hint")?.remove();
+  });
+
+  if (appState.user) updateSyncIndicator();
 
   function applyBookmarkFilter() {
     const q = (document.getElementById("bookmark-filter")?.value || "").toLowerCase().trim();
@@ -2489,6 +2618,15 @@ async function init() {
     showError("app", "Could not connect to the API. Please refresh the page.");
     return;
   }
+  const authed = await checkAuth();
+  updateAuthUI();
+  if (authed) await syncBookmarks();
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest("#auth-nav")) {
+      const dd = document.getElementById("auth-dropdown");
+      if (dd) dd.hidden = true;
+    }
+  });
   window.addEventListener("hashchange", () => {
     if (suppressHashChange) { suppressHashChange = false; return; }
     route();
