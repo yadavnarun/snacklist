@@ -5,3 +5,8 @@ pages_build_output_dir = "public"
 [[r2_buckets]]
 binding = "ARCHIVE_BUCKET"
 bucket_name = "github-trending-archive"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "snacklist-db"
+database_id = "local"
