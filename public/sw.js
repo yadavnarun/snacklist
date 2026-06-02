@@ -1,4 +1,4 @@
-const CACHE_NAME = "snacklist-v3";
+const CACHE_NAME = "snacklist-v4";
 const STATIC_ASSETS = ["/", "/css/style.css", "/js/app.js", "/manifest.json"];
 
 self.addEventListener("install", (e) => {
@@ -19,6 +19,10 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
+
+  if (url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/api/bookmarks")) {
+    return;
+  }
 
   if (url.pathname.startsWith("/api/")) {
     e.respondWith(
