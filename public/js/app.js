@@ -410,10 +410,10 @@ function toggleBookmark(name) {
   if (appState.user) {
     pushBookmarks();
     fetch("/api/github-star", {
-      method: added ? "PUT" : "DELETE",
+      method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ repo: name }),
+      body: JSON.stringify({ repo: name, action: added ? "star" : "unstar" }),
     }).catch(() => {});
   }
   return added;
