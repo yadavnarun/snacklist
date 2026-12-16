@@ -12,7 +12,7 @@
 
 ### 2. Rotate R2 API token (CRITICAL)
 - **Where**: Cloudflare Dashboard > R2 > Manage R2 API Tokens
-- **Action**: Delete current token `cfat_CTF1W908...`, create new one with same permissions
+- **Action**: Delete the R2 API token that was exposed in a chat log, create a new one with the same permissions
 - **Then**: Update GitHub secrets `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` at github.com/yadavnarun/snacklist/settings/secrets/actions
 - **Why**: Current token was exposed in chat history
 

@@ -131,3 +131,14 @@
 - Frontend misalignment fix pass: replaced ~40 inline styles with CSS classes across repo detail, bookmarks, analytics, archive comparison pages; added missing CSS for .lang-trend-chart, .repo-lang, .table-row:hover, .donut-layout; fixed mobile controls column stretch, compare-summary class conflict, bookmark filter styling; SW cache bumped to v3
 - Frontend fix pass 2: replaced remaining inline styles with CSS classes (expand section, search dropdown, compare cards, frequency list, analytics, error boundary, modal); inline styles reduced from 65 to 31
 - Trending page repo count in controls: "25 of 50 repos" counter in controls bar, updates on sort/filter/load, shows filtered vs total count
+
+## 2026-12-16 redesign
+- Frontend rewrite: 2.8k-line app.js split into ES modules (lib/, ui/, views/), auto-escaping html`` template, new responsive design (fixes mobile overflow), Today/Archive/Insights/Saved/Repo routes with legacy aliases, ⌘K palette, j/k/o/s/h keyboard nav, undoable saves, full-history archive calendar
+- Bookmark sync: server is source of truth when signed in (no resurrection of deleted saves); single add/remove endpoints
+- Fix: unsaving removed the repo from ALL of the user's GitHub lists (and unstarred it); now only the snacklist list
+- Fix: sign-in imported the user's entire star history as bookmarks; now imports the snacklist list only
+- GitHub tokens encrypted at rest (AES-GCM, legacy rows still readable)
+- Input validation + caps on bookmark endpoints; shared http lib; no hardcoded site origin
+- Analytics refactored into pure tested analytics-core.js; parallel R2 reads; local seeder with synthetic history
+- Network-first service worker (old one served stale app code after deploys)
+- README, MIT LICENSE, CI test workflow, least-privilege scrape workflow

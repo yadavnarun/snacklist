@@ -1,0 +1,113 @@
+import { html, raw, escapeHtml } from "../lib/dom.js";
+import { formatDay, formatNum, calendarWeeks, sanitizeColor, addDays, langSlug } from "../lib/format.js";
+
+const FALLBACK = ["#e8603c", "#3f8fd2", "#43a66b", "#c98a1b", "#8b68d6", "#d24f8a", "#2aa3a3", "#7c8a99"];
+export const colorFor = (lang, colors, i = 0) => sanitizeColor(colors?.[lang]) || FALLBACK[i % FALLBACK.length];
+
+/** Proportional language bar + clickable legend. */
+export function langBar(breakdown, { active = "all", limit = 7 } = {}) {
+  const top = breakdown.slice(0, limit);
+  const rest = breakdown.slice(limit);
+  const restCount = rest.reduce((s, l) => s + l.count, 0);
+  const total = breakdown.reduce((s, l) => s + l.count, 0) || 1;
+  const segs = [...top.map((l, i) => ({ ...l, c: l.color || FALLBACK[i % FALLBACK.length] }))];
+  if (restCount) segs.push({ language: "Other", count: restCount, c: "var(--line-strong)", share: restCount / total });
+
+  return html`<div class="langbar">
+    <div class="langbar-track" role="img" aria-label="${segs.map((s) => `${s.language} ${Math.round(s.share * 100)}%`).join(", ")}">
+      ${segs.map((s) => html`<i style="flex:${s.count};--c:${s.c}" title="${s.language}: ${s.count}"></i>`)}
+    </div>
+    <div class="langbar-legend">
+      ${top.filter((l) => l.language !== "Other").map((l, i) => {
+        const slug = langSlug(l.language);
+        return html`<button type="button" class="chip" data-lang="${slug}" aria-pressed="${active === slug}">
+          <i class="lang-dot" style="--c:${l.color || FALLBACK[i % FALLBACK.length]}"></i>${l.language}<span class="chip-n">${l.count}</span>
+        </button>`;
+      })}
+    </div>
+  </div>`;
+}
+
+/** GitHub-style calendar of archived days. Each available day is a link. */
+export function calendar({ available, selected, end, days = 126 }) {
+  const weeks = calendarWeeks(end, days);
+  const months = [];
+  weeks.forEach((w, i) => {
+    const first = w.find(Boolean);
+    if (first && (i === 0 || first.slice(8) <= "07")) {
+      const label = formatDay(first, { month: "short" });
+      if (!months.length || months[months.length - 1].label !== label) months.push({ i, label });
+    }
+  });
+  return html`<div class="cal" style="--weeks:${weeks.length}">
+    <div class="cal-months" aria-hidden="true">${months.map((m) => html`<span style="grid-column:${m.i + 1}">${m.label}</span>`)}</div>
+    <div class="cal-grid" role="grid" aria-label="Archive calendar">
+      ${weeks.map((w) => html`<div class="cal-week" role="row">${w.map((d) => {
+        if (!d) return html`<span class="cal-cell is-pad"></span>`;
+        const has = available.has(d);
+        const label = `${formatDay(d)}${has ? "" : " (no snapshot)"}`;
+        return has
+          ? html`<a role="gridcell" class="cal-cell has${d === selected ? " is-selected" : ""}" href="#/archive/${d}" title="${label}" aria-label="${label}"${d === selected ? raw(' aria-current="date"') : ""}></a>`
+          : html`<span role="gridcell" class="cal-cell" title="${label}"></span>`;
+      })}</div>`)}
+    </div>
+  </div>`;
+}
+
+/** One tick per day in the window; filled where the repo was trending. */
+export function dotStrip(appearDates, { end, days = 90, height = 18 } = {}) {
+  const set = new Set(appearDates);
+  const w = 3, gap = 1;
+  let rects = "";
+  for (let i = 0; i < days; i++) {
+    const d = addDays(end, -(days - 1 - i));
+    const on = set.has(d);
+    rects += `<rect x="${i * (w + gap)}" y="${on ? 0 : height - 4}" width="${w}" height="${on ? height : 4}" rx="1" class="${on ? "on" : "off"}"><title>${escapeHtml(formatDay(d))}${on ? " · trending" : ""}</title></rect>`;
+  }
+  const width = days * (w + gap) - gap;
+  return raw(`<svg class="dotstrip" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" preserveAspectRatio="none" role="img" aria-label="Trending on ${set.size} of the last ${days} days">${rects}</svg>`);
+}
+
+/** Stacked daily bars of top languages' share of the trending list. */
+export function langShareChart(trends, colors, { dates, top = 6 }) {
+  const totals = Object.entries(trends)
+    .map(([lang, pts]) => ({ lang, total: pts.reduce((s, p) => s + p.count, 0) }))
+    .sort((a, b) => b.total - a.total);
+  const keep = totals.slice(0, top).map((t) => t.lang);
+  const series = keep.map((lang, i) => ({ lang, color: colorFor(lang, colors, i), by: new Map(trends[lang].map((p) => [p.date, p.count])) }));
+  const other = new Map();
+  for (const { lang } of totals.slice(top)) for (const p of trends[lang]) other.set(p.date, (other.get(p.date) || 0) + p.count);
+
+  const W = 720, H = 180, n = dates.length || 1;
+  const bw = W / n;
+  let svg = "";
+  dates.forEach((d, i) => {
+    const counts = series.map((s) => s.by.get(d) || 0);
+    const o = other.get(d) || 0;
+    const sum = counts.reduce((a, b) => a + b, 0) + o;
+    if (!sum) return;
+    let y = H;
+    const tip = [formatDay(d), ...series.map((s, j) => (counts[j] ? `${s.lang}: ${counts[j]}` : null)).filter(Boolean), o ? `Other: ${o}` : null].filter(Boolean).join("\n");
+    svg += `<g class="bar"><title>${escapeHtml(tip)}</title>`;
+    [...counts, o].forEach((c, j) => {
+      if (!c) return;
+      const h = (c / sum) * H;
+      y -= h;
+      const fill = j < series.length ? series[j].color : "var(--line-strong)";
+      svg += `<rect x="${(i * bw + 0.5).toFixed(2)}" y="${y.toFixed(2)}" width="${Math.max(1, bw - 1).toFixed(2)}" height="${h.toFixed(2)}" fill="${fill}"/>`;
+    });
+    svg += `</g>`;
+  });
+
+  return html`<figure class="chart">
+    ${raw(`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="chart-svg" role="img" aria-label="Language share of trending repos per day">${svg}</svg>`)}
+    <figcaption class="chart-axis"><span>${formatDay(dates[0])}</span><span>${formatDay(dates[dates.length - 1])}</span></figcaption>
+    <div class="legend">${series.map((s) => html`<span><i class="lang-dot" style="--c:${s.color}"></i>${s.lang}</span>`)}<span><i class="lang-dot" style="--c:var(--line-strong)"></i>Other</span></div>
+  </figure>`;
+}
+
+/** Horizontal bar used in ranked lists. */
+export function meter(value, max, label) {
+  const pct = max ? Math.max(2, (value / max) * 100) : 0;
+  return html`<span class="meter" title="${label ?? formatNum(value)}"><i style="width:${pct.toFixed(1)}%"></i></span>`;
+}

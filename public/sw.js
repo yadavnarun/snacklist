@@ -1,50 +1,36 @@
-const CACHE_NAME = "snacklist-v4";
-const STATIC_ASSETS = ["/", "/css/style.css", "/js/app.js", "/manifest.json"];
+// Network-first service worker: always try for fresh code and data, fall back to the last
+// good copy when offline. (Stale-while-revalidate kept serving old app code after deploys.)
+const CACHE = "snacklist-v5";
+const SHELL = ["/", "/css/app.css", "/js/main.js", "/manifest.json", "/assets/favicon.svg"];
+const NEVER_CACHE = ["/api/auth/", "/api/bookmarks", "/api/github-star"];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
-  );
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {}));
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
   );
   self.clients.claim();
 });
 
 self.addEventListener("fetch", (e) => {
-  const url = new URL(e.request.url);
-
-  if (url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/api/bookmarks") || url.pathname.startsWith("/api/github-star")) {
-    return;
-  }
-
-  if (url.pathname.startsWith("/api/")) {
-    e.respondWith(
-      fetch(e.request)
-        .then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(e.request, clone));
-          return res;
-        })
-        .catch(() => caches.match(e.request))
-    );
-    return;
-  }
+  const req = e.request;
+  const url = new URL(req.url);
+  if (req.method !== "GET" || url.origin !== location.origin) return;
+  if (NEVER_CACHE.some((p) => url.pathname.startsWith(p))) return;
 
   e.respondWith(
-    caches.match(e.request).then((cached) => {
-      const fetchPromise = fetch(e.request).then((res) => {
-        const clone = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(e.request, clone));
+    fetch(req)
+      .then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy));
+        }
         return res;
-      });
-      return cached ? (fetchPromise.catch(() => {}), cached) : fetchPromise;
-    })
+      })
+      .catch(() => caches.match(req).then((hit) => hit || (req.mode === "navigate" ? caches.match("/") : Response.error())))
   );
 });

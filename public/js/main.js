@@ -1,0 +1,391 @@
+import { html, mount, on, $, $$, toast } from "./lib/dom.js";
+import { api, frequencyIndex } from "./lib/api.js";
+import { formatNum } from "./lib/format.js";
+import { bookmarks, state, subscribe, loadUser, signOut, toggleBookmark, currentTheme, setTheme } from "./lib/store.js";
+import { parseHash } from "./router.js";
+import { icon } from "./ui/icons.js";
+import { renderSnapshot } from "./views/snapshot.js";
+import { renderInsights } from "./views/insights.js";
+import { renderRepo } from "./views/repo.js";
+import { renderSaved } from "./views/saved.js";
+import { emptyState } from "./ui/repo-list.js";
+
+const TITLES = { today: "Trending today", archive: "Archive", insights: "Insights", saved: "Saved" };
+const app = $("#app");
+
+// ---- routing -----------------------------------------------------------------
+
+let navToken = 0;
+const scrollMemory = new Map();
+let currentKey = null;
+
+async function route() {
+  const token = ++navToken;
+  const r = parseHash();
+  if (currentKey) scrollMemory.set(currentKey, scrollY);
+  currentKey = `${r.page}/${r.rest.join("/")}`;
+
+  $$("[data-nav]").forEach((a) => a.toggleAttribute("aria-current", a.dataset.nav === r.page));
+  $$("[data-nav][aria-current]").forEach((a) => a.setAttribute("aria-current", "page"));
+  document.title = `${TITLES[r.page] || "Snacklist"} · Snacklist`;
+  closePalette();
+
+  // Fresh root per navigation: view listeners die with it, so nothing leaks between pages.
+  const root = document.createElement("div");
+  root.className = "view";
+  app.replaceChildren(root);
+
+  try {
+    if (r.page === "today") await renderSnapshot(root, { mode: "today", params: r.params });
+    else if (r.page === "archive") await renderSnapshot(root, { mode: "archive", date: r.rest[0], params: r.params });
+    else if (r.page === "insights") await renderInsights(root, r);
+    else if (r.page === "saved") await renderSaved(root);
+    else if (r.page === "repo") await renderRepo(root, r);
+    else mount(root, emptyState({ title: "Page not found", action: html`<a class="btn" href="#/">Go to Today</a>` }));
+  } catch (err) {
+    console.error(err);
+    if (token === navToken) mount(root, emptyState({ title: "Something broke", body: err.message, action: html`<button class="btn" type="button" onclick="location.reload()">Reload</button>` }));
+  }
+  if (token !== navToken) return;
+  const y = scrollMemory.get(currentKey);
+  window.scrollTo(0, y ?? 0);
+  focusIndex = -1;
+}
+
+// ---- header: theme, auth, saved count ----------------------------------------
+
+function renderThemeButton() {
+  const dark = currentTheme() === "dark";
+  mount($("#theme-btn"), icon(dark ? "sun" : "moon", { size: 18 }));
+  $("#theme-btn").setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
+}
+
+function renderAuth() {
+  const slot = $("#auth-slot");
+  if (state.user) {
+    mount(slot, html`<details class="menu menu-right">
+      <summary class="avatar-btn" aria-label="Account menu"><img src="${state.user.avatar_url}" alt="" width="28" height="28"></summary>
+      <div class="menu-pop" role="menu">
+        <p class="menu-label">Signed in as <strong>${state.user.username}</strong></p>
+        <a role="menuitem" href="#/saved">${icon("bookmark")}Saved repos</a>
+        <button type="button" role="menuitem" data-signout>${icon("x")}Sign out</button>
+      </div>
+    </details>`);
+  } else {
+    mount(slot, html`<a class="btn btn-ghost btn-sm signin" href="/api/auth/login">${icon("github", { size: 16 })}<span>Sign in</span></a>`);
+  }
+}
+
+function renderSavedCount() {
+  $$("[data-saved-count]").forEach((b) => {
+    b.textContent = bookmarks.size || "";
+    b.hidden = !bookmarks.size;
+  });
+}
+
+function refreshSaveButtons(name) {
+  const on_ = bookmarks.has(name);
+  $$(`[data-save="${CSS.escape(name)}"]`).forEach((b) => {
+    b.setAttribute("aria-pressed", on_);
+    b.setAttribute("aria-label", `${on_ ? "Remove from saved" : "Save"} ${name}`);
+    const svg = b.querySelector("svg");
+    if (svg) svg.setAttribute("fill", on_ ? "currentColor" : "none");
+    const label = b.querySelector("span");
+    if (label) label.textContent = on_ ? "Saved" : "Save";
+  });
+}
+
+async function onSave(name) {
+  const added = await toggleBookmark(name);
+  refreshSaveButtons(name);
+  toast(added ? `Saved ${name}` : `Removed ${name}`, {
+    action: "Undo",
+    onAction: async () => {
+      await toggleBookmark(name);
+      refreshSaveButtons(name);
+    },
+  });
+}
+
+// ---- command palette ------------------------------------------------------------
+
+const palette = $("#palette");
+let paletteItems = [];
+let paletteSel = 0;
+let searchSeq = 0;
+
+const COMMANDS = [
+  { label: "Today", hint: "g t", href: "#/", icon: "trend" },
+  { label: "This week", hint: "", href: "#/?period=weekly", icon: "trend" },
+  { label: "Archive", hint: "g a", href: "#/archive", icon: "archive" },
+  { label: "Insights", hint: "g i", href: "#/insights", icon: "chart" },
+  { label: "Saved", hint: "g s", href: "#/saved", icon: "bookmark" },
+  { label: "Toggle theme", hint: "t", run: () => toggleTheme(), icon: "moon" },
+  { label: "Keyboard shortcuts", hint: "?", run: () => openHelp(), icon: "keyboard" },
+];
+
+function openPalette(initial = "") {
+  if (!palette.open) palette.showModal();
+  const input = $("#palette-input");
+  input.value = initial;
+  input.focus();
+  updatePalette(initial);
+}
+
+function closePalette() {
+  if (palette.open) palette.close();
+}
+
+async function updatePalette(q) {
+  const seq = ++searchSeq;
+  const query = q.trim().toLowerCase();
+  const cmds = COMMANDS.filter((c) => !query || c.label.toLowerCase().includes(query)).map((c) => ({ ...c, kind: "cmd" }));
+  let repos = [];
+  if (query.length >= 2) {
+    const local = [...(await frequencyIndex()).values()].filter((r) => r.name.toLowerCase().includes(query)).slice(0, 8);
+    repos = local;
+    drawPalette(cmds, repos, query, true);
+    try {
+      const res = await api.search(query);
+      if (seq !== searchSeq) return;
+      const seen = new Set();
+      repos = [...res.results, ...local].filter((r) => !seen.has(r.name) && seen.add(r.name)).slice(0, 10);
+    } catch {}
+  }
+  if (seq !== searchSeq) return;
+  drawPalette(cmds, repos, query, false);
+}
+
+function drawPalette(cmds, repos, query, pending) {
+  paletteItems = [
+    ...repos.map((r) => ({ kind: "repo", label: r.name, href: `#/repo/${r.name}`, r })),
+    ...cmds,
+  ];
+  paletteSel = Math.min(paletteSel, Math.max(0, paletteItems.length - 1));
+  if (!query) paletteSel = 0;
+  mount($("#palette-list"), html`
+    ${repos.length ? html`<li class="pal-group" role="presentation">Repositories</li>` : ""}
+    ${paletteItems.map((it, i) => {
+      if (i === repos.length && cmds.length) return html`<li class="pal-group" role="presentation">Go to</li>${item(it, i)}`;
+      return item(it, i);
+    })}
+    ${!paletteItems.length && !pending ? html`<li class="pal-empty">No repos found for “${query}”. Search covers repos that trended in the last 90 days.</li>` : ""}
+  `);
+
+  function item(it, i) {
+    const sel = i === paletteSel;
+    if (it.kind === "repo") {
+      return html`<li role="option" id="pal-${i}" aria-selected="${sel}" data-i="${i}">
+        <span class="pal-main"><span class="pal-title">${it.r.name}</span>${it.r.description ? html`<span class="pal-sub">${it.r.description}</span>` : ""}</span>
+        <span class="pal-meta">${it.r.count ? `${it.r.count}× · ` : ""}${it.r.language || ""}</span>
+      </li>`;
+    }
+    return html`<li role="option" id="pal-${i}" aria-selected="${sel}" data-i="${i}">
+      <span class="pal-main pal-cmd">${icon(it.icon)}${it.label}</span>${it.hint ? html`<kbd>${it.hint}</kbd>` : ""}
+    </li>`;
+  }
+  $("#palette-input").setAttribute("aria-activedescendant", paletteItems.length ? `pal-${paletteSel}` : "");
+}
+
+function choosePalette(i) {
+  const it = paletteItems[i];
+  if (!it) return;
+  closePalette();
+  if (it.run) it.run();
+  else location.hash = it.href;
+}
+
+function movePalette(d) {
+  if (!paletteItems.length) return;
+  paletteSel = (paletteSel + d + paletteItems.length) % paletteItems.length;
+  $$("#palette-list [role=option]").forEach((li) => li.setAttribute("aria-selected", Number(li.dataset.i) === paletteSel));
+  $(`#pal-${paletteSel}`)?.scrollIntoView({ block: "nearest" });
+  $("#palette-input").setAttribute("aria-activedescendant", `pal-${paletteSel}`);
+}
+
+// ---- keyboard -------------------------------------------------------------------
+
+let focusIndex = -1;
+let pendingG = 0;
+
+function rows() {
+  return $$(".view .rows:not(.is-loading) > .row");
+}
+
+function focusRow(i) {
+  const list = rows();
+  if (!list.length) return;
+  focusIndex = Math.max(0, Math.min(list.length - 1, i));
+  list.forEach((r, j) => r.classList.toggle("is-focused", j === focusIndex));
+  const row = list[focusIndex];
+  const rect = row.getBoundingClientRect();
+  const headerH = $(".header").offsetHeight + 8;
+  if (rect.top < headerH || rect.bottom > innerHeight - 70) {
+    window.scrollBy({ top: rect.top - headerH - innerHeight / 3, behavior: "smooth" });
+  }
+}
+
+function focusedRepo() {
+  return rows()[focusIndex]?.dataset.repo;
+}
+
+function toggleTheme() {
+  setTheme(currentTheme() === "dark" ? "light" : "dark");
+}
+
+function openHelp() {
+  const d = $("#help");
+  if (!d.open) d.showModal();
+}
+
+function handleKey(e) {
+  if (e.defaultPrevented) return;
+  const typing = e.target.closest?.("input, textarea, select, [contenteditable]");
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    return palette.open ? closePalette() : openPalette();
+  }
+  if (typing) {
+    if (e.key === "Escape" && e.target.id === "filter-input") e.target.blur();
+    return;
+  }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if ($("dialog[open]")) return;
+
+  const now = Date.now();
+  if (pendingG && now - pendingG < 900) {
+    pendingG = 0;
+    const map = { t: "#/", a: "#/archive", i: "#/insights", s: "#/saved" };
+    if (map[e.key]) {
+      e.preventDefault();
+      location.hash = map[e.key];
+    }
+    return;
+  }
+
+  switch (e.key) {
+    case "/":
+      e.preventDefault();
+      if ($("#filter-input")) $("#filter-input").focus();
+      else openPalette();
+      break;
+    case "j":
+    case "ArrowDown":
+      if (e.key === "ArrowDown" && focusIndex < 0) return;
+      e.preventDefault();
+      focusRow(focusIndex + 1);
+      break;
+    case "k":
+    case "ArrowUp":
+      if (e.key === "ArrowUp" && focusIndex < 0) return;
+      e.preventDefault();
+      focusRow(focusIndex - 1);
+      break;
+    case "o":
+    case "Enter": {
+      const n = focusedRepo();
+      if (n) {
+        e.preventDefault();
+        window.open(`https://github.com/${n}`, "_blank", "noopener");
+      }
+      break;
+    }
+    case "h": {
+      const n = focusedRepo();
+      if (n) location.hash = `#/repo/${n}`;
+      break;
+    }
+    case "s": {
+      const n = focusedRepo();
+      if (n) onSave(n);
+      break;
+    }
+    case "t":
+      toggleTheme();
+      break;
+    case "g":
+      pendingG = now;
+      break;
+    case "?":
+      openHelp();
+      break;
+    case "[":
+    case "]":
+      $(".view")?.dispatchEvent(new CustomEvent("snack:key", { detail: e.key }));
+      break;
+    case "Escape":
+      if (focusIndex >= 0) {
+        rows().forEach((r) => r.classList.remove("is-focused"));
+        focusIndex = -1;
+      }
+      break;
+  }
+}
+
+// ---- boot -----------------------------------------------------------------------
+
+function boot() {
+  renderThemeButton();
+  renderAuth();
+  renderSavedCount();
+
+  subscribe((what) => {
+    if (what === "theme") renderThemeButton();
+    if (what === "user") renderAuth();
+    if (what === "bookmarks") renderSavedCount();
+    if (what === "sync" && state.sync === "error") toast("Couldn’t sync with GitHub. Your saves are kept on this device.", { tone: "error" });
+  });
+
+  $("#theme-btn").addEventListener("click", toggleTheme);
+  $$("[data-open-palette]").forEach((b) => b.addEventListener("click", () => openPalette()));
+  on(document, "click", "[data-save]", (e, b) => {
+    e.preventDefault();
+    onSave(b.dataset.save);
+  });
+  on(document, "click", "[data-signout]", async () => {
+    await signOut();
+    toast("Signed out");
+  });
+  // Close <details> menus on outside click / Escape.
+  document.addEventListener("click", (e) => {
+    $$("details.menu[open]").forEach((d) => !d.contains(e.target) && d.removeAttribute("open"));
+  });
+
+  // Palette wiring.
+  $("#palette-input").addEventListener("input", (e) => {
+    paletteSel = 0;
+    updatePalette(e.target.value);
+  });
+  $("#palette-input").addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") (e.preventDefault(), movePalette(1));
+    else if (e.key === "ArrowUp") (e.preventDefault(), movePalette(-1));
+    else if (e.key === "Enter") (e.preventDefault(), choosePalette(paletteSel));
+  });
+  on($("#palette-list"), "click", "[data-i]", (e, li) => choosePalette(Number(li.dataset.i)));
+  on($("#palette-list"), "mousemove", "[data-i]", (e, li) => {
+    const i = Number(li.dataset.i);
+    if (i !== paletteSel) {
+      paletteSel = i;
+      $$("#palette-list [role=option]").forEach((x) => x.setAttribute("aria-selected", Number(x.dataset.i) === i));
+    }
+  });
+  for (const d of $$("dialog")) {
+    d.addEventListener("click", (e) => e.target === d && d.close());
+  }
+
+  document.addEventListener("keydown", handleKey);
+  window.addEventListener("hashchange", route);
+  route();
+  loadUser();
+
+  // Live footer stats.
+  api.summary()
+    .then((s) => mount($("#footer-stats"), html`${formatNum(s.totalReposTracked)} repos · ${s.daysArchived} days archived · ${s.languagesTracked} languages`))
+    .catch(() => {});
+
+  if ("serviceWorker" in navigator && location.hostname !== "localhost") {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
+}
+
+boot();

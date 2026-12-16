@@ -1,0 +1,154 @@
+// Pure formatting + data helpers. No DOM access: imported by node tests too.
+
+export function formatNum(n) {
+  n = Number(n) || 0;
+  const abs = Math.abs(n);
+  if (abs >= 1e6) return `${(n / 1e6).toFixed(abs >= 1e7 ? 0 : 1).replace(/\.0$/, "")}M`;
+  if (abs >= 1e3) return `${(n / 1e3).toFixed(abs >= 1e4 ? 0 : 1).replace(/\.0$/, "")}k`;
+  return String(Math.round(n));
+}
+
+export function formatFull(n) {
+  return (Number(n) || 0).toLocaleString("en-US");
+}
+
+export function plural(n, one, many = `${one}s`) {
+  return `${formatFull(n)} ${n === 1 ? one : many}`;
+}
+
+/** "2026-12-16" -> Date at UTC midnight. */
+export function parseDay(day) {
+  return new Date(`${day}T00:00:00Z`);
+}
+
+export function todayUTC(now = new Date()) {
+  return now.toISOString().slice(0, 10);
+}
+
+export function addDays(day, n) {
+  const d = parseDay(day);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+export function daysBetween(a, b) {
+  return Math.round((parseDay(b) - parseDay(a)) / 86_400_000);
+}
+
+export function formatDay(day, opts = { month: "short", day: "numeric", year: "numeric" }) {
+  if (!day) return "";
+  return parseDay(day).toLocaleDateString("en-US", { ...opts, timeZone: "UTC" });
+}
+
+export function formatDayLong(day) {
+  return formatDay(day, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+}
+
+/** Human relative day label: Today / Yesterday / Mon, Dec 14 */
+export function relativeDay(day, now = new Date()) {
+  const diff = daysBetween(day, todayUTC(now));
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Yesterday";
+  if (diff > 1 && diff < 7) return formatDay(day, { weekday: "long" });
+  return formatDay(day);
+}
+
+export function timeAgo(iso, now = Date.now()) {
+  if (!iso) return "never";
+  const secs = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
+  if (secs < 60) return "just now";
+  const mins = Math.round(secs / 60);
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
+  return days < 30 ? `${days}d ago` : formatDay(iso.slice(0, 10));
+}
+
+export function sanitizeColor(color) {
+  return typeof color === "string" && /^#[0-9a-fA-F]{3,8}$/.test(color) ? color : null;
+}
+
+/** Turns a language slug from the index ("c++", "jupyter-notebook") into a label. */
+const LANG_LABELS = {
+  "c++": "C++", "c#": "C#", "f#": "F#", javascript: "JavaScript", typescript: "TypeScript",
+  html: "HTML", css: "CSS", php: "PHP", scss: "SCSS", "objective-c": "Objective-C",
+  "jupyter-notebook": "Jupyter Notebook", powershell: "PowerShell", coffeescript: "CoffeeScript",
+  matlab: "MATLAB", ocaml: "OCaml", vue: "Vue", sql: "SQL", plpgsql: "PLpgSQL",
+};
+export function langLabel(slug) {
+  if (!slug) return "";
+  const s = slug.toLowerCase();
+  return LANG_LABELS[s] || s.split(/[-\s]/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+}
+
+export function langSlug(name) {
+  return String(name || "").toLowerCase().replace(/\s+/g, "-");
+}
+
+export const SORTS = {
+  rank: { label: "Rank", fn: (a, b) => a.rank - b.rank },
+  gained: { label: "Stars gained", fn: (a, b) => (b.todayStars || 0) - (a.todayStars || 0) },
+  stars: { label: "Total stars", fn: (a, b) => (b.stars || 0) - (a.stars || 0) },
+  forks: { label: "Forks", fn: (a, b) => (b.forks || 0) - (a.forks || 0) },
+  name: { label: "Name", fn: (a, b) => a.name.localeCompare(b.name) },
+};
+
+export function sortRepos(repos, key) {
+  return [...repos].sort((SORTS[key] || SORTS.rank).fn);
+}
+
+/** Case-insensitive match on name, description and language. All terms must match. */
+export function filterRepos(repos, query) {
+  const terms = String(query || "").toLowerCase().split(/\s+/).filter(Boolean);
+  if (!terms.length) return repos;
+  return repos.filter((r) => {
+    const hay = `${r.name} ${r.description || ""} ${r.language || ""}`.toLowerCase();
+    return terms.every((t) => hay.includes(t));
+  });
+}
+
+/** Language breakdown of a snapshot, largest first: [{ language, color, count, share }] */
+export function languageBreakdown(repos) {
+  const map = new Map();
+  for (const r of repos) {
+    const key = r.language || "Other";
+    const e = map.get(key) || { language: key, color: sanitizeColor(r.languageColor), count: 0, stars: 0 };
+    e.count++;
+    e.stars += r.todayStars || 0;
+    map.set(key, e);
+  }
+  const total = repos.length || 1;
+  return [...map.values()]
+    .map((e) => ({ ...e, share: e.count / total }))
+    .sort((a, b) => b.count - a.count || b.stars - a.stars);
+}
+
+export function summarize(repos) {
+  const gained = repos.reduce((s, r) => s + (r.todayStars || 0), 0);
+  const top = [...repos].sort((a, b) => (b.todayStars || 0) - (a.todayStars || 0))[0] || null;
+  return { count: repos.length, gained, top, languages: languageBreakdown(repos) };
+}
+
+export function toCSV(repos) {
+  const cols = ["rank", "name", "url", "language", "stars", "forks", "todayStars", "description"];
+  const esc = (v) => {
+    const s = v == null ? "" : String(v);
+    // Leading =,+,-,@ would be interpreted as formulas by spreadsheet apps.
+    const safe = /^[=+\-@]/.test(s) ? `'${s}` : s;
+    return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  };
+  return [cols.join(","), ...repos.map((r) => cols.map((c) => esc(r[c])).join(","))].join("\n");
+}
+
+/** Builds the 7-row week grid for a calendar heatmap. Returns weeks[] of 7 cells (null = padding). */
+export function calendarWeeks(endDay, nDays) {
+  const start = addDays(endDay, -(nDays - 1));
+  const lead = parseDay(start).getUTCDay(); // 0 = Sunday
+  const cells = Array(lead).fill(null);
+  for (let i = 0; i < nDays; i++) cells.push(addDays(start, i));
+  while (cells.length % 7) cells.push(null);
+  const weeks = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return weeks;
+}

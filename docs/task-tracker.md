@@ -5,6 +5,8 @@ Read ONLY this file before each iteration. Check done-tasks.md only if unsure wh
 
 ## TBD
 
-- Lang trend line hover tooltips: show date and count on hover for each point in the language trend chart
-- Archive date jump: quick "jump to today" button in archive date nav when viewing an old date
-- Analytics highlight cards clickable: link "most starred" to repo detail, "top language" filters trending by that language
+- Per-day star totals in index.json so the archive calendar can shade by activity, not just presence
+- Insights: per-language drill-down page (#/insights?lang=rust)
+- Repo history beyond 90 days (frequency.json only covers the analytics window)
+- Real streak/new badges on weekly lists (currently daily-only)
+- Playwright smoke test in CI (desktop + 390px) using the local seeder

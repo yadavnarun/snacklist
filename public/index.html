@@ -2,100 +2,96 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Snacklist — GitHub Trending Archive</title>
-  <meta name="description" content="Browse and search GitHub's trending repositories archive. Daily and weekly snapshots across 50+ languages with analytics, streak tracking, and historical data.">
-  <meta property="og:title" content="Snacklist — GitHub Trending Archive">
-  <meta property="og:description" content="Historical archive of GitHub trending repos with analytics and streak tracking.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Snacklist · GitHub Trending, archived</title>
+  <meta name="description" content="Every GitHub Trending list, archived twice a day. Browse past days, spot repos on a streak, and save the ones worth a look.">
+  <meta property="og:title" content="Snacklist · GitHub Trending, archived">
+  <meta property="og:description" content="Every GitHub Trending list, archived twice a day. Streaks, breakouts and language trends.">
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://snacklist.narun.in">
-  <meta property="og:image" content="https://snacklist.narun.in/assets/og-image.svg">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
+  <meta property="og:image" content="/assets/og-image.svg">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://snacklist.narun.in/assets/og-image.svg">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📊</text></svg>">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#faf6f3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#151110" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="/manifest.json">
-  <meta name="theme-color" content="#d4542c">
   <link rel="apple-touch-icon" href="/assets/icon-192.svg">
-  <link rel="alternate" type="application/rss+xml" title="Snacklist — GitHub Trending" href="/api/feed">
+  <link rel="alternate" type="application/rss+xml" title="Snacklist: GitHub Trending" href="/api/feed">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="modulepreload" href="/js/main.js">
+  <script>
+    // Apply saved theme before first paint (no flash).
+    try { var t = localStorage.getItem("theme"); if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
 </head>
 <body>
   <a href="#app" class="skip-link">Skip to content</a>
-  <header class="header" role="banner">
+
+  <header class="header">
     <div class="header-inner">
-      <a href="#/" class="logo" aria-label="Snacklist home">
-        <span class="logo-mark" aria-hidden="true">&#9632;</span>
-        Snacklist
+      <a href="#/" class="logo" aria-label="Snacklist, home">
+        <svg class="logo-mark" width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="18" width="7" height="11" rx="2"/><rect x="12.5" y="10" width="7" height="19" rx="2"/><rect x="22" y="3" width="7" height="26" rx="2"/></svg>
+        <span>Snacklist</span>
       </a>
-      <nav class="nav" aria-label="Main navigation">
-        <a href="#/" class="nav-link active" data-page="trending" id="trending-nav">Trending <span class="nav-badge" id="trending-badge"></span></a>
-        <a href="#/archive" class="nav-link" data-page="archive">Archive</a>
-        <a href="#/analytics" class="nav-link" data-page="analytics">Analytics</a>
-        <a href="#/bookmarks" class="nav-link" data-page="bookmarks" id="bookmarks-nav">Bookmarks <span class="nav-badge" id="bookmarks-badge"></span></a>
-        <div class="global-search" role="search">
-          <label for="global-search" class="sr-only">Search repositories</label>
-          <input type="search" id="global-search" placeholder="Search repos" autocomplete="off">
-          <kbd class="search-hint" aria-hidden="true">/</kbd>
-          <div class="search-results" id="search-results" role="listbox" aria-label="Search results"></div>
-        </div>
-        <button class="cb-toggle" id="cb-toggle" aria-label="Toggle color-blind friendly mode" title="Color-blind mode">CB</button>
-        <button class="theme-toggle" id="theme-toggle" aria-label="Toggle dark mode"></button>
+      <nav class="nav" aria-label="Primary">
+        <a href="#/" data-nav="today">Today</a>
+        <a href="#/archive" data-nav="archive">Archive</a>
+        <a href="#/insights" data-nav="insights">Insights</a>
+        <a href="#/saved" data-nav="saved">Saved <span class="count" data-saved-count hidden></span></a>
       </nav>
+      <div class="header-tools">
+        <button type="button" class="search-trigger" data-open-palette aria-label="Search repositories (Ctrl K)">
+          <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <span class="search-label">Search repos</span><kbd>⌘K</kbd>
+        </button>
+        <button type="button" class="icon-btn" id="theme-btn" aria-label="Toggle theme"></button>
+        <div id="auth-slot" class="auth-slot"></div>
+      </div>
     </div>
   </header>
 
-  <section class="stats-bar" id="stats-bar" aria-label="Site statistics">
-    <div class="stat">
-      <span class="stat-value" id="stat-repos" aria-label="Repos tracked">—</span>
-      <span class="stat-label" aria-hidden="true">Repos Tracked</span>
-    </div>
-    <div class="stat">
-      <span class="stat-value" id="stat-days" aria-label="Days archived">—</span>
-      <span class="stat-label" aria-hidden="true">Days Archived</span>
-    </div>
-    <div class="stat">
-      <span class="stat-value" id="stat-langs" aria-label="Languages tracked">—</span>
-      <span class="stat-label" aria-hidden="true">Languages</span>
-    </div>
-    <div class="stat">
-      <span class="stat-value" id="stat-updated" aria-label="Last updated">—</span>
-      <span class="stat-label" aria-hidden="true">Last Updated</span>
-    </div>
-  </section>
-
-  <main class="main" id="app" aria-live="polite"></main>
+  <main id="app" class="main" tabindex="-1"></main>
 
   <footer class="footer">
-    <p>Data scraped from <a href="https://github.com/trending" target="_blank">GitHub Trending</a> every 12 hours. <a href="https://snacklist.narun.in">snacklist.narun.in</a></p>
-    <p id="footer-stats" class="footer-stats"></p>
+    <p>Snapshots of <a href="https://github.com/trending" target="_blank" rel="noopener">GitHub Trending</a>, taken twice a day. <span id="footer-stats"></span></p>
+    <p><a href="/api/feed">RSS</a> · <button type="button" class="link-btn" onclick="document.getElementById('help').showModal()">Keyboard shortcuts</button></p>
   </footer>
 
-  <nav class="bottom-nav" aria-label="Mobile navigation">
-    <a href="#/" class="bottom-nav-item" data-page="trending">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
-      <span>Trending</span>
-    </a>
-    <a href="#/archive" class="bottom-nav-item" data-page="archive">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="3" width="20" height="4" rx="1"></rect><path d="M4 7v11a2 2 0 002 2h12a2 2 0 002-2V7"></path><path d="M10 12h4"></path></svg>
-      <span>Archive</span>
-    </a>
-    <a href="#/analytics" class="bottom-nav-item" data-page="analytics">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 20V10M12 20V4M6 20v-6"></path></svg>
-      <span>Analytics</span>
-    </a>
-    <a href="#/bookmarks" class="bottom-nav-item" data-page="bookmarks">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"></path></svg>
-      <span>Bookmarks</span>
-    </a>
+  <nav class="tabbar" aria-label="Primary">
+    <a href="#/" data-nav="today"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Today</span></a>
+    <a href="#/archive" data-nav="archive"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 001 1h12a1 1 0 001-1V8M10 12h4"/></svg><span>Archive</span></a>
+    <a href="#/insights" data-nav="insights"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Insights</span></a>
+    <a href="#/saved" data-nav="saved"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 21l-6-4.5L6 21V5a2 2 0 012-2h8a2 2 0 012 2z"/></svg><span>Saved</span><span class="count" data-saved-count hidden></span></a>
   </nav>
 
-  <button id="back-to-top" class="back-to-top" aria-label="Back to top" title="Back to top">&#9650;</button>
-  <script src="/js/app.js" type="module"></script>
-  <script>if("serviceWorker"in navigator)navigator.serviceWorker.register("/sw.js");</script>
+  <dialog id="palette" class="palette" aria-label="Search">
+    <div class="pal-input">
+      <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="palette-input" type="text" placeholder="Search repos or jump to…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list">
+      <kbd>esc</kbd>
+    </div>
+    <ul id="palette-list" class="pal-list" role="listbox" aria-label="Results"></ul>
+  </dialog>
+
+  <dialog id="help" class="sheet" aria-labelledby="help-title">
+    <header><h2 id="help-title">Keyboard shortcuts</h2><form method="dialog"><button class="icon-btn" aria-label="Close">✕</button></form></header>
+    <dl class="keys">
+      <div><dt><kbd>⌘</kbd><kbd>K</kbd></dt><dd>Search everything</dd></div>
+      <div><dt><kbd>/</kbd></dt><dd>Filter the current list</dd></div>
+      <div><dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>Move down / up the list</dd></div>
+      <div><dt><kbd>o</kbd></dt><dd>Open focused repo on GitHub</dd></div>
+      <div><dt><kbd>s</kbd></dt><dd>Save / unsave focused repo</dd></div>
+      <div><dt><kbd>h</kbd></dt><dd>Trending history of focused repo</dd></div>
+      <div><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous / next day (Archive)</dd></div>
+      <div><dt><kbd>g</kbd> <kbd>t</kbd>/<kbd>a</kbd>/<kbd>i</kbd>/<kbd>s</kbd></dt><dd>Go to Today / Archive / Insights / Saved</dd></div>
+      <div><dt><kbd>t</kbd></dt><dd>Toggle light / dark</dd></div>
+    </dl>
+  </dialog>
+
+  <noscript><p class="noscript">Snacklist needs JavaScript. The raw data is available at <a href="/api/feed">/api/feed</a>.</p></noscript>
+  <script type="module" src="/js/main.js"></script>
 </body>
 </html>
