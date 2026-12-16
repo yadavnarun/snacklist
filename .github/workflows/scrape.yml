@@ -4,10 +4,10 @@ on:
   schedule:
     # GitHub starts scheduled runs best-effort: often hours late, sometimes not at all
     # (2026-12-09 got no run, leaving a permanent gap). Snapshots are keyed by the UTC day a run
-    # executes, so we trigger 4x/day (off the top of the hour, which is the most congested) and
+    # executes, so we trigger 8x/day (off the top of the hour, which is the most congested) and
     # the gate below skips the expensive work once today already has a successful scrape.
-    # Typical cost: one full run (~3 billed min) + up to 3 gate-only runs (1 min each) per day.
-    - cron: "17 */6 * * *"
+    # The repo is public, so Actions minutes are free; the gate just keeps runs short.
+    - cron: "17 */3 * * *"
   workflow_dispatch: # manual runs always scrape
 
 permissions:

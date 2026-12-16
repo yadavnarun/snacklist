@@ -168,3 +168,5 @@
 - README redesign: live-data hero banner (docs/media/banner.html), light/dark screenshot tour, live shields badges, Mermaid architecture, collapsible reference sections
 - npm run screenshots: regenerates README media from any BASE; smoke + screenshots share scripts/lib/chrome.mjs
 - Language dots on Insights hall of fame, repo page and Saved use the language-trends colour map (were grey)
+- Repo public (history scanned clean first); About/topics/homepage; Dependabot alerts + security fixes + grouped monthly updates; secret scanning + push protection; private vulnerability reporting; SECURITY.md
+- Scrape triggers every 3h (free minutes on public repo); daily smoke of the live site in CI (vars.SITE_URL)
