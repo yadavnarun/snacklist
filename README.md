@@ -16,7 +16,7 @@ GitHub's own Trending page forgets yesterday. Snacklist keeps it.
 ## How it works
 
 ```
-GitHub Actions cron (every 3h; each UTC day keeps its latest run)
+GitHub Actions cron (4 triggers/day; skips once the day is scraped)
   └─ scripts/run.js ── scrape github.com/trending (all + per language, daily + weekly)
         ├─ snapshots/YYYY-MM-DD/{period}-{lang}.json  ─┐
         └─ analytics/*.json, index.json                ├─► Cloudflare R2
