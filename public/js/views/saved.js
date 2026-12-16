@@ -1,18 +1,25 @@
 import { html, mount, on, download, toast } from "../lib/dom.js";
-import { frequencyIndex } from "../lib/api.js";
+import { api, frequencyIndex, latestDate } from "../lib/api.js";
 import { formatNum, formatDay } from "../lib/format.js";
 import { bookmarks, state, subscribe, importBookmarks } from "../lib/store.js";
 import { repoName, langDot, saveButton, emptyState } from "../ui/repo-list.js";
 import { icon } from "../ui/icons.js";
 
 export async function renderSaved(el) {
-  const freq = await frequencyIndex();
+  // Today's daily list, so saved repos that are trending right now float to the top.
+  const [freq, today] = await Promise.all([
+    frequencyIndex(),
+    latestDate()
+      .then((date) => (date ? api.snapshot({ date }) : null))
+      .then((snap) => new Map((snap?.repos || []).map((r) => [r.name, r.rank])))
+      .catch(() => new Map()),
+  ]);
 
   const draw = () => {
     const names = bookmarks.list();
     const items = names
-      .map((n) => ({ name: n, h: freq.get(n) }))
-      .sort((a, b) => (b.h?.lastSeen || "").localeCompare(a.h?.lastSeen || "") || a.name.localeCompare(b.name));
+      .map((n) => ({ name: n, h: freq.get(n), rank: today.get(n) }))
+      .sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || (b.h?.lastSeen || "").localeCompare(a.h?.lastSeen || "") || a.name.localeCompare(b.name));
 
     const syncCard = state.user
       ? html`<div class="note">
@@ -33,7 +40,7 @@ export async function renderSaved(el) {
         ${emptyState({
           title: "Nothing saved yet",
           body: html`Hit ${icon("bookmark", { size: 13 })} on any repo (or press <kbd>s</kbd>) to keep it here.`,
-          action: html`<div class="row-gap"><a class="btn" href="#/">Browse today’s trending</a><label class="btn btn-ghost">Import JSON<input type="file" accept="application/json" id="import" hidden></label></div>`,
+          action: html`<div class="row-gap"><a class="btn" href="/">Browse today’s trending</a><label class="btn btn-ghost">Import JSON<input type="file" accept="application/json" id="import" hidden></label></div>`,
         })}
       </div>`);
     }
@@ -48,17 +55,18 @@ export async function renderSaved(el) {
         </div>
       </header>
       ${syncCard}
-      <ol class="rows rows-compact">${items.map(({ name, h }) => html`<li class="row" data-repo="${name}">
+      <ol class="rows rows-compact">${items.map(({ name, h, rank }) => html`<li class="row" data-repo="${name}">
         <div class="row-main">
           <div class="row-title">${repoName(name)}</div>
           ${h?.description ? html`<p class="row-desc">${h.description}</p>` : ""}
           <div class="row-meta">
+            ${rank ? html`<span class="trend-badge" title="On the latest daily Trending list">${icon("trend", { size: 12 })}Trending #${rank}</span>` : ""}
             ${h ? langDot(h.language, h.languageColor) : ""}
             ${h ? html`<span>${icon("star", { size: 13 })}${formatNum(h.latestStars)}</span><span>Last trending ${formatDay(h.lastSeen, { month: "short", day: "numeric" })}</span><span>${h.count}× in 90d</span>` : html`<span class="muted">Not on Trending in the last 90 days</span>`}
           </div>
         </div>
         <div class="row-actions">
-          <a class="icon-btn" href="#/repo/${name}" aria-label="History for ${name}" title="History (h)">${icon("history")}</a>
+          <a class="icon-btn" href="/repo/${name}" aria-label="History for ${name}" title="History (h)">${icon("history")}</a>
           ${saveButton(name)}
         </div>
       </li>`)}</ol>

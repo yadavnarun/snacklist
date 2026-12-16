@@ -1,6 +1,6 @@
 import { publicJson, publicR2 } from "../lib/http.js";
 
-export const ANALYTICS_TYPES = ["frequency", "streaks", "language-trends", "summary"];
+export const ANALYTICS_TYPES = ["frequency", "streaks", "language-trends", "summary", "days"];
 
 export async function onRequestGet({ request, env }) {
   const type = new URL(request.url).searchParams.get("type") || "summary";

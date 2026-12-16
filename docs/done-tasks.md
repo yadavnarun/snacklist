@@ -142,3 +142,11 @@
 - Analytics refactored into pure tested analytics-core.js; parallel R2 reads; local seeder with synthetic history
 - Network-first service worker (old one served stale app code after deploys)
 - README, MIT LICENSE, CI test workflow, least-privilege scrape workflow
+- Real path URLs (/repo/o/r, /archive/d, /recap/w) with legacy #/ redirect; server-rendered title/description/canonical per page via HTMLRewriter
+- sitemap.xml (days + every repo ever trended) and robots.txt as Functions
+- All-time repo history: sharded analytics/history/*.json, names.json, days.json; /api/repo and search use them
+- README badge endpoint /badge/o/r.svg + copy-Markdown UI on repo page
+- Weekly recap page (/recap[/YYYY-Www]) in nav, tabbar, palette, `g r`
+- Archive calendar shaded by stars gained (quartile levels); calendar cells scale to width
+- Saved alerts: note on Today/Archive lists, "Trending #N" on Saved
+- Per-view RSS links (?lang=&period=)

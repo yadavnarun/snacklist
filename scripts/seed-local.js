@@ -8,6 +8,7 @@
 
 import { parseRepos } from "./scrape.js";
 import { buildAnalytics } from "./analytics-core.js";
+import { analyticsObjects } from "./compute-analytics.js";
 
 const DEV_URL = process.env.DEV_URL || "http://localhost:8788";
 const days = Number(process.argv[process.argv.indexOf("--days") + 1]) || 30;
@@ -99,11 +100,7 @@ async function main() {
 
   const entries = [
     ...snapshots,
-    ["analytics/frequency.json", out.frequency],
-    ["analytics/streaks.json", out.streaks],
-    ["analytics/language-trends.json", out.languageTrends],
-    ["analytics/summary.json", out.summary],
-    ["index.json", out.index],
+    ...analyticsObjects(out),
     ["health.json", { lastScrape: new Date().toISOString(), status: "ok", languages }],
   ];
   for (let i = 0; i < entries.length; i += 20) {

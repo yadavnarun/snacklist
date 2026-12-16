@@ -8,11 +8,14 @@
   <meta property="og:title" content="Snacklist · GitHub Trending, archived">
   <meta property="og:description" content="Every GitHub Trending list, archived daily. Streaks, breakouts and language trends.">
   <meta property="og:type" content="website">
+  <meta property="og:url" content="/">
+  <meta property="og:site_name" content="Snacklist">
   <meta property="og:image" content="/assets/og-image.svg">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#faf6f3" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#151110" media="(prefers-color-scheme: dark)">
+  <link rel="canonical" href="/">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/assets/icon-192.svg">
@@ -32,15 +35,16 @@
 
   <header class="header">
     <div class="header-inner">
-      <a href="#/" class="logo" aria-label="Snacklist, home">
+      <a href="/" class="logo" aria-label="Snacklist, home">
         <svg class="logo-mark" width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="18" width="7" height="11" rx="2"/><rect x="12.5" y="10" width="7" height="19" rx="2"/><rect x="22" y="3" width="7" height="26" rx="2"/></svg>
         <span>Snacklist</span>
       </a>
       <nav class="nav" aria-label="Primary">
-        <a href="#/" data-nav="today">Today</a>
-        <a href="#/archive" data-nav="archive">Archive</a>
-        <a href="#/insights" data-nav="insights">Insights</a>
-        <a href="#/saved" data-nav="saved">Saved <span class="count" data-saved-count hidden></span></a>
+        <a href="/" data-nav="today">Today</a>
+        <a href="/archive" data-nav="archive">Archive</a>
+        <a href="/recap" data-nav="recap">Recap</a>
+        <a href="/insights" data-nav="insights">Insights</a>
+        <a href="/saved" data-nav="saved">Saved <span class="count" data-saved-count hidden></span></a>
       </nav>
       <div class="header-tools">
         <button type="button" class="search-trigger" data-open-palette aria-label="Search repositories (Ctrl K)">
@@ -61,10 +65,11 @@
   </footer>
 
   <nav class="tabbar" aria-label="Primary">
-    <a href="#/" data-nav="today"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Today</span></a>
-    <a href="#/archive" data-nav="archive"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 001 1h12a1 1 0 001-1V8M10 12h4"/></svg><span>Archive</span></a>
-    <a href="#/insights" data-nav="insights"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Insights</span></a>
-    <a href="#/saved" data-nav="saved"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 21l-6-4.5L6 21V5a2 2 0 012-2h8a2 2 0 012 2z"/></svg><span>Saved</span><span class="count" data-saved-count hidden></span></a>
+    <a href="/" data-nav="today"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Today</span></a>
+    <a href="/archive" data-nav="archive"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 001 1h12a1 1 0 001-1V8M10 12h4"/></svg><span>Archive</span></a>
+    <a href="/recap" data-nav="recap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7 15h4"/></svg><span>Recap</span></a>
+    <a href="/insights" data-nav="insights"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Insights</span></a>
+    <a href="/saved" data-nav="saved"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 21l-6-4.5L6 21V5a2 2 0 012-2h8a2 2 0 012 2z"/></svg><span>Saved</span><span class="count" data-saved-count hidden></span></a>
   </nav>
 
   <dialog id="palette" class="palette" aria-label="Search">
@@ -85,8 +90,8 @@
       <div><dt><kbd>o</kbd></dt><dd>Open focused repo on GitHub</dd></div>
       <div><dt><kbd>s</kbd></dt><dd>Save / unsave focused repo</dd></div>
       <div><dt><kbd>h</kbd></dt><dd>Trending history of focused repo</dd></div>
-      <div><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous / next day (Archive)</dd></div>
-      <div><dt><kbd>g</kbd> <kbd>t</kbd>/<kbd>a</kbd>/<kbd>i</kbd>/<kbd>s</kbd></dt><dd>Go to Today / Archive / Insights / Saved</dd></div>
+      <div><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous / next day or week (Archive, Recap)</dd></div>
+      <div><dt><kbd>g</kbd> <kbd>t</kbd>/<kbd>a</kbd>/<kbd>r</kbd>/<kbd>i</kbd>/<kbd>s</kbd></dt><dd>Go to Today / Archive / Recap / Insights / Saved</dd></div>
       <div><dt><kbd>t</kbd></dt><dd>Toggle light / dark</dd></div>
     </dl>
   </dialog>

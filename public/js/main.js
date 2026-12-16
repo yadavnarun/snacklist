@@ -2,15 +2,16 @@ import { html, mount, on, $, $$, toast } from "./lib/dom.js";
 import { api, frequencyIndex } from "./lib/api.js";
 import { formatNum } from "./lib/format.js";
 import { bookmarks, state, subscribe, loadUser, signOut, toggleBookmark, currentTheme, setTheme } from "./lib/store.js";
-import { parseHash } from "./router.js";
+import { parsePath, startRouter, navigate, interceptLinks } from "./router.js";
 import { icon } from "./ui/icons.js";
 import { renderSnapshot } from "./views/snapshot.js";
 import { renderInsights } from "./views/insights.js";
+import { renderRecap } from "./views/recap.js";
 import { renderRepo } from "./views/repo.js";
 import { renderSaved } from "./views/saved.js";
 import { emptyState } from "./ui/repo-list.js";
 
-const TITLES = { today: "Trending today", archive: "Archive", insights: "Insights", saved: "Saved" };
+const TITLES = { today: "Trending today", archive: "Archive", recap: "Weekly recap", insights: "Insights", saved: "Saved" };
 const app = $("#app");
 
 // ---- routing -----------------------------------------------------------------
@@ -19,9 +20,9 @@ let navToken = 0;
 const scrollMemory = new Map();
 let currentKey = null;
 
-async function route() {
+async function route({ pop = false } = {}) {
   const token = ++navToken;
-  const r = parseHash();
+  const r = parsePath();
   if (currentKey) scrollMemory.set(currentKey, scrollY);
   currentKey = `${r.page}/${r.rest.join("/")}`;
 
@@ -38,17 +39,17 @@ async function route() {
   try {
     if (r.page === "today") await renderSnapshot(root, { mode: "today", params: r.params });
     else if (r.page === "archive") await renderSnapshot(root, { mode: "archive", date: r.rest[0], params: r.params });
+    else if (r.page === "recap") await renderRecap(root, r);
     else if (r.page === "insights") await renderInsights(root, r);
     else if (r.page === "saved") await renderSaved(root);
     else if (r.page === "repo") await renderRepo(root, r);
-    else mount(root, emptyState({ title: "Page not found", action: html`<a class="btn" href="#/">Go to Today</a>` }));
+    else mount(root, emptyState({ title: "Page not found", action: html`<a class="btn" href="/">Go to Today</a>` }));
   } catch (err) {
     console.error(err);
     if (token === navToken) mount(root, emptyState({ title: "Something broke", body: err.message, action: html`<button class="btn" type="button" onclick="location.reload()">Reload</button>` }));
   }
   if (token !== navToken) return;
-  const y = scrollMemory.get(currentKey);
-  window.scrollTo(0, y ?? 0);
+  window.scrollTo(0, pop ? scrollMemory.get(currentKey) ?? 0 : 0);
   focusIndex = -1;
 }
 
@@ -67,7 +68,7 @@ function renderAuth() {
       <summary class="avatar-btn" aria-label="Account menu"><img src="${state.user.avatar_url}" alt="" width="28" height="28"></summary>
       <div class="menu-pop" role="menu">
         <p class="menu-label">Signed in as <strong>${state.user.username}</strong></p>
-        <a role="menuitem" href="#/saved">${icon("bookmark")}Saved repos</a>
+        <a role="menuitem" href="/saved">${icon("bookmark")}Saved repos</a>
         <button type="button" role="menuitem" data-signout>${icon("x")}Sign out</button>
       </div>
     </details>`);
@@ -115,11 +116,12 @@ let paletteSel = 0;
 let searchSeq = 0;
 
 const COMMANDS = [
-  { label: "Today", hint: "g t", href: "#/", icon: "trend" },
-  { label: "This week", hint: "", href: "#/?period=weekly", icon: "trend" },
-  { label: "Archive", hint: "g a", href: "#/archive", icon: "archive" },
-  { label: "Insights", hint: "g i", href: "#/insights", icon: "chart" },
-  { label: "Saved", hint: "g s", href: "#/saved", icon: "bookmark" },
+  { label: "Today", hint: "g t", href: "/", icon: "trend" },
+  { label: "This week", hint: "", href: "/?period=weekly", icon: "trend" },
+  { label: "Archive", hint: "g a", href: "/archive", icon: "archive" },
+  { label: "Weekly recap", hint: "g r", href: "/recap", icon: "sparkle" },
+  { label: "Insights", hint: "g i", href: "/insights", icon: "chart" },
+  { label: "Saved", hint: "g s", href: "/saved", icon: "bookmark" },
   { label: "Toggle theme", hint: "t", run: () => toggleTheme(), icon: "moon" },
   { label: "Keyboard shortcuts", hint: "?", run: () => openHelp(), icon: "keyboard" },
 ];
@@ -158,7 +160,7 @@ async function updatePalette(q) {
 
 function drawPalette(cmds, repos, query, pending) {
   paletteItems = [
-    ...repos.map((r) => ({ kind: "repo", label: r.name, href: `#/repo/${r.name}`, r })),
+    ...repos.map((r) => ({ kind: "repo", label: r.name, href: `/repo/${r.name}`, r })),
     ...cmds,
   ];
   paletteSel = Math.min(paletteSel, Math.max(0, paletteItems.length - 1));
@@ -192,7 +194,7 @@ function choosePalette(i) {
   if (!it) return;
   closePalette();
   if (it.run) it.run();
-  else location.hash = it.href;
+  else navigate(it.href);
 }
 
 function movePalette(d) {
@@ -255,10 +257,10 @@ function handleKey(e) {
   const now = Date.now();
   if (pendingG && now - pendingG < 900) {
     pendingG = 0;
-    const map = { t: "#/", a: "#/archive", i: "#/insights", s: "#/saved" };
+    const map = { t: "/", a: "/archive", r: "/recap", i: "/insights", s: "/saved" };
     if (map[e.key]) {
       e.preventDefault();
-      location.hash = map[e.key];
+      navigate(map[e.key]);
     }
     return;
   }
@@ -292,7 +294,7 @@ function handleKey(e) {
     }
     case "h": {
       const n = focusedRepo();
-      if (n) location.hash = `#/repo/${n}`;
+      if (n) navigate(`/repo/${n}`);
       break;
     }
     case "s": {
@@ -374,8 +376,8 @@ function boot() {
   }
 
   document.addEventListener("keydown", handleKey);
-  window.addEventListener("hashchange", route);
-  route();
+  interceptLinks();
+  startRouter(route);
   loadUser();
 
   // Live footer stats.

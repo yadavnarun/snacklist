@@ -388,8 +388,9 @@ kbd {
 .date-pick { position: relative; overflow: hidden; }
 .date-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
 .date-pick input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
-.cal-wrap { overflow-x: auto; padding-bottom: 4px; margin: 0 calc(-1 * var(--gutter)); padding-inline: var(--gutter); scrollbar-width: thin; direction: rtl; }
-.cal { direction: ltr; display: inline-grid; gap: 4px; --cell: 13px; }
+.cal-wrap { overflow-x: auto; padding-bottom: 4px; margin: 0 calc(-1 * var(--gutter)); padding-inline: var(--gutter); scrollbar-width: thin; direction: rtl; container-type: inline-size; }
+/* Cells grow to fill short ranges (capped), and scroll horizontally once the range is long. */
+.cal { direction: ltr; display: inline-grid; gap: 4px; --cell: clamp(13px, calc((100cqw - (var(--weeks) - 1) * 3px) / var(--weeks)), 20px); }
 .cal-months { display: grid; grid-template-columns: repeat(var(--weeks), var(--cell)); column-gap: 3px; font-size: 11px; color: var(--muted); height: 14px; }
 .cal-months span { white-space: nowrap; }
 .cal-grid { display: grid; grid-auto-flow: column; grid-auto-columns: var(--cell); column-gap: 3px; }
@@ -397,6 +398,10 @@ kbd {
 .cal-cell { display: block; border-radius: 3px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
 .cal-cell.is-pad { background: none; box-shadow: none; }
 .cal-cell.has { background: color-mix(in oklch, var(--accent) 45%, var(--surface-2)); box-shadow: none; transition: transform 0.12s, background 0.12s; }
+.cal-cell.has.l1 { background: color-mix(in oklch, var(--accent) 28%, var(--surface-2)); }
+.cal-cell.has.l2 { background: color-mix(in oklch, var(--accent) 48%, var(--surface-2)); }
+.cal-cell.has.l3 { background: color-mix(in oklch, var(--accent) 70%, var(--surface-2)); }
+.cal-cell.has.l4 { background: var(--accent); }
 .cal-cell.has:hover { background: var(--accent); transform: scale(1.2); }
 .cal-cell.is-selected { background: var(--accent); box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--accent); }
 
@@ -439,7 +444,8 @@ kbd {
 .dotstrip .on { fill: var(--accent); }
 .dotstrip .off { fill: var(--line); }
 .strip-lg .dotstrip { max-width: none; height: 40px; }
-.foot-note { margin-top: 10px; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.foot-note { margin-top: 10px; font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.foot-note a { color: var(--text-2); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 2px; }
 
 .chart { margin: 0; }
 .chart-svg { display: block; width: 100%; height: 180px; border-radius: var(--r-sm); background: var(--surface-2); }
@@ -462,6 +468,10 @@ kbd {
 .note p { flex: 1 1 240px; }
 .note a:not(.btn) { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 .note strong { color: var(--text); }
+.note p { margin: 0; }
+.note-saved { border-color: color-mix(in oklch, var(--accent) 35%, var(--line)); background: color-mix(in oklch, var(--accent) 6%, var(--surface)); }
+.note-saved > .icon { color: var(--accent-ink); flex: none; }
+.trend-badge { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 650; color: var(--accent-ink); background: color-mix(in oklch, var(--accent) 14%, transparent); }
 
 /* ---------- footer & tabbar ---------- */
 .footer {
@@ -472,7 +482,7 @@ kbd {
 
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
   height: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
   background: color-mix(in oklch, var(--bg) 88%, transparent);
   -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px);
@@ -579,4 +589,13 @@ dialog::backdrop { background: oklch(15% 0.02 40 / 0.45); -webkit-backdrop-filte
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-delay: 0ms !important; transition-duration: 0.001ms !important; }
+}
+
+/* ---------- repo: badge embed ---------- */
+.badge-embed { display: grid; gap: 10px; justify-items: start; }
+.badge-embed img { display: block; height: 20px; width: auto; }
+.badge-code {
+  display: block; width: 100%; max-width: 100%; padding: 10px 12px; border-radius: var(--r-md, 8px);
+  background: var(--surface-2); border: 1px solid var(--line); color: var(--text-2);
+  font: 500 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; user-select: all;
 }

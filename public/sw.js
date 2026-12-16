@@ -1,6 +1,6 @@
 // Network-first service worker: always try for fresh code and data, fall back to the last
 // good copy when offline. (Stale-while-revalidate kept serving old app code after deploys.)
-const CACHE = "snacklist-v5";
+const CACHE = "snacklist-v6";
 const SHELL = ["/", "/css/app.css", "/js/main.js", "/manifest.json", "/assets/favicon.svg"];
 const NEVER_CACHE = ["/api/auth/", "/api/bookmarks", "/api/github-star"];
 

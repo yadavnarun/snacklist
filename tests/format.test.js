@@ -4,7 +4,7 @@ import {
   formatNum, timeAgo, sanitizeColor, langLabel, addDays, daysBetween, relativeDay, sortRepos, filterRepos,
   languageBreakdown, summarize, toCSV, calendarWeeks,
 } from "../public/js/lib/format.js";
-import { parseHash } from "../public/js/router.js";
+import { parsePath, legacyHashToPath, isAppPath } from "../public/js/router.js";
 
 describe("formatNum", () => {
   it("abbreviates", () => {
@@ -86,13 +86,54 @@ describe("lists", () => {
 });
 
 describe("router", () => {
-  it("parses routes and legacy aliases", () => {
-    assert.equal(parseHash("").page, "today");
-    assert.equal(parseHash("#/analytics").page, "insights");
-    assert.equal(parseHash("#/bookmarks").page, "saved");
-    assert.deepEqual(parseHash("#/archive/2026-12-01?period=weekly").rest, ["2026-12-01"]);
-    assert.equal(parseHash("#/archive/2026-12-01?period=weekly").params.get("period"), "weekly");
-    assert.deepEqual(parseHash("#/repo?name=a/b").rest, ["a", "b"]);
-    assert.deepEqual(parseHash("#/repo/a/b").rest, ["a", "b"]);
+  it("parses paths", () => {
+    assert.equal(parsePath("/", "").page, "today");
+    assert.equal(parsePath("/analytics", "").page, "insights");
+    assert.equal(parsePath("/bookmarks", "").page, "saved");
+    assert.deepEqual(parsePath("/archive/2026-12-01", "?period=weekly").rest, ["2026-12-01"]);
+    assert.equal(parsePath("/archive/2026-12-01", "?period=weekly").params.get("period"), "weekly");
+    assert.deepEqual(parsePath("/repo/a/b", "").rest, ["a", "b"]);
+    assert.deepEqual(parsePath("/recap/2026-W50", "").rest, ["2026-W50"]);
+  });
+  it("rewrites legacy hash URLs to paths", () => {
+    assert.equal(legacyHashToPath("#/"), "/");
+    assert.equal(legacyHashToPath("#/?period=weekly&lang=rust"), "/?period=weekly&lang=rust");
+    assert.equal(legacyHashToPath("#/analytics"), "/insights");
+    assert.equal(legacyHashToPath("#/bookmarks"), "/saved");
+    assert.equal(legacyHashToPath("#/repo?name=a/b"), "/repo/a/b");
+    assert.equal(legacyHashToPath("#/archive/2026-12-01?period=weekly"), "/archive/2026-12-01?period=weekly");
+    assert.equal(legacyHashToPath("#section"), null);
+    assert.equal(legacyHashToPath(""), null);
+  });
+  it("only claims app paths", () => {
+    for (const p of ["/", "/archive/2026-01-01", "/repo/a/b", "/recap", "/insights", "/saved", "/analytics"]) assert.ok(isAppPath(p), p);
+    for (const p of ["/api/feed", "/api/auth/login", "/badge/a/b.svg", "/sitemap.xml", "/css/app.css"]) assert.ok(!isAppPath(p), p);
+  });
+});
+
+describe("weeks", async () => {
+  const { isoWeek, weekRange, levels } = await import("../public/js/lib/format.js");
+  it("computes ISO week ids including year edges", () => {
+    assert.equal(isoWeek("2026-12-16"), "2026-W51");
+    assert.equal(isoWeek("2026-12-14"), "2026-W51");
+    assert.equal(isoWeek("2026-12-13"), "2026-W50");
+    assert.equal(isoWeek("2027-01-01"), "2026-W53");
+    assert.equal(isoWeek("2025-12-29"), "2026-W01");
+    assert.equal(isoWeek("2021-01-03"), "2020-W53");
+  });
+  it("round-trips week ranges", () => {
+    assert.deepEqual(weekRange("2026-W51"), ["2026-12-14", "2026-12-20"]);
+    assert.deepEqual(weekRange("2026-W01"), ["2025-12-29", "2026-01-04"]);
+    for (const d of ["2026-03-04", "2026-06-30", "2027-01-01", "2020-12-31"]) {
+      const [a, b] = weekRange(isoWeek(d));
+      assert.ok(a <= d && d <= b, d);
+    }
+    assert.equal(weekRange("nope"), null);
+  });
+  it("buckets activity into 4 levels", () => {
+    const lv = levels([10, 20, 30, 40, 50, 60, 70, 80]);
+    assert.equal(lv(0), 0);
+    assert.equal(lv(10), 1);
+    assert.equal(lv(80), 4);
   });
 });

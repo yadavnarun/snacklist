@@ -68,7 +68,7 @@ export async function onRequestGet({ request, env }) {
 
   const jwt = await signJWT({ sub: github_id, username, avatar: avatar_url }, env.JWT_SECRET);
 
-  const headers = new Headers({ Location: `${origin}/#/saved` });
+  const headers = new Headers({ Location: `${origin}/saved` });
   headers.append("Set-Cookie", setSessionCookie(jwt));
   headers.append("Set-Cookie", CLEAR_STATE);
   return new Response(null, { status: 302, headers });

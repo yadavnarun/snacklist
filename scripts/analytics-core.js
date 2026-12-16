@@ -24,19 +24,24 @@ export function indexFromKeys(keys) {
   return { dates: [...dates].sort().reverse(), languages: [...languages].sort() };
 }
 
+/** Shard key for per-repo history files: first char of the owner, [a-z0-9] or "_". */
+export function shardKey(name) {
+  const c = String(name || "").charAt(0).toLowerCase();
+  return /[a-z0-9]/.test(c) ? c : "_";
+}
+
 /**
- * @param {Map<string, object[]>} dailyAllByDate  date -> repos of that day's daily-all snapshot
- * @param {{ allDates: string[], languages: string[], now?: Date }} opts
+ * Folds daily-all snapshots into per-repo stats plus per-language day counts.
+ * @param {Map<string, object[]>} byDate  date -> repos
+ * @param {string[]} dates  dates to include, any order
  */
-export function buildAnalytics(dailyAllByDate, { allDates, languages, now = new Date() }) {
-  const computedAt = now.toISOString();
-  const window = [...dailyAllByDate.keys()].sort(); // oldest -> newest
+export function aggregate(byDate, dates) {
   const repoStats = new Map();
   const langDayCounts = new Map();
   const langColors = new Map();
 
-  for (const date of window) {
-    for (const repo of dailyAllByDate.get(date) || []) {
+  for (const date of [...dates].sort()) {
+    for (const repo of byDate.get(date) || []) {
       let e = repoStats.get(repo.name);
       if (!e) {
         e = {
@@ -73,9 +78,58 @@ export function buildAnalytics(dailyAllByDate, { allDates, languages, now = new 
       }
     }
   }
-
-  // Newest dates first in each repo's list (what the UI wants for "recent appearances").
+  // Newest dates first (what the UI wants for "recent appearances").
   for (const e of repoStats.values()) e.dates.reverse();
+  return { repoStats, langDayCounts, langColors };
+}
+
+/** Per-day headline numbers for every archived day (drives calendar shading + recaps). */
+export function buildDays(byDate) {
+  const days = {};
+  for (const [date, repos] of byDate) {
+    const gained = repos.reduce((s, r) => s + (r.todayStars || 0), 0);
+    const top = repos.reduce((best, r) => ((r.todayStars || 0) > (best?.todayStars || 0) ? r : best), null);
+    const langs = new Map();
+    for (const r of repos) if (r.language) langs.set(r.language, (langs.get(r.language) || 0) + 1);
+    const lead = [...langs].sort((a, b) => b[1] - a[1])[0];
+    days[date] = { count: repos.length, gained, top: top ? { name: top.name, gain: top.todayStars || 0 } : null, lead: lead?.[0] || null };
+  }
+  return days;
+}
+
+/**
+ * All-time outputs: sharded per-repo history, a compact name index for search/sitemaps,
+ * and per-day stats.
+ */
+export function buildHistory(byDate, { now = new Date() } = {}) {
+  const computedAt = now.toISOString();
+  const { repoStats } = aggregate(byDate, [...byDate.keys()]);
+  const shards = new Map();
+  for (const e of repoStats.values()) {
+    const k = shardKey(e.name);
+    if (!shards.has(k)) shards.set(k, { computedAt, repos: {} });
+    shards.get(k).repos[e.name.toLowerCase()] = e;
+  }
+  const names = {
+    computedAt,
+    // [name, daysOnTrending, language, lastSeen] - compact for search + sitemap
+    repos: [...repoStats.values()]
+      .sort((a, b) => b.count - a.count || b.lastSeen.localeCompare(a.lastSeen))
+      .map((e) => [e.name, e.count, e.language, e.lastSeen]),
+  };
+  return { shards, names, days: { computedAt, days: buildDays(byDate) }, total: repoStats.size };
+}
+
+/**
+ * @param {Map<string, object[]>} dailyAllByDate  date -> repos of that day's daily-all snapshot.
+ *   May contain every archived day; the 90-day window is taken from the newest dates.
+ * @param {{ allDates: string[], languages: string[], now?: Date }} opts
+ */
+export function buildAnalytics(dailyAllByDate, { allDates, languages, now = new Date() }) {
+  const computedAt = now.toISOString();
+  const window = [...dailyAllByDate.keys()].sort().slice(-WINDOW_DAYS); // oldest -> newest
+  const { repoStats, langDayCounts, langColors } = aggregate(dailyAllByDate, window);
+  const history = buildHistory(dailyAllByDate, { now });
 
   const frequency = {
     computedAt,
@@ -91,7 +145,7 @@ export function buildAnalytics(dailyAllByDate, { allDates, languages, now = new 
   }
 
   const summary = {
-    totalReposTracked: repoStats.size,
+    totalReposTracked: history.total,
     daysArchived: allDates.length,
     languagesTracked: langDayCounts.size,
     lastUpdated: computedAt,
@@ -100,7 +154,9 @@ export function buildAnalytics(dailyAllByDate, { allDates, languages, now = new 
 
   return {
     frequency,
-    streaks: { computedAt, ...computeStreaks(dailyAllByDate, window) },
+    // All-time streaks (current streaks are identical either way).
+    streaks: { computedAt, ...computeStreaks(dailyAllByDate, [...dailyAllByDate.keys()].sort()) },
+    history,
     languageTrends: { computedAt, window: `${WINDOW_DAYS}d`, trends, colors: Object.fromEntries(langColors) },
     summary,
     index: { lastUpdated: computedAt, availableDates: allDates, languages },

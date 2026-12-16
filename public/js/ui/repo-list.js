@@ -62,7 +62,7 @@ export function repoRow(r, ctx) {
       <div class="gain-bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
     </div>
     <div class="row-actions">
-      <a class="icon-btn" href="#/repo/${r.name}" aria-label="Trending history for ${r.name}" title="History (h)">${icon("history")}</a>
+      <a class="icon-btn" href="/repo/${r.name}" aria-label="Trending history for ${r.name}" title="History (h)">${icon("history")}</a>
       ${saveButton(r.name)}
     </div>
   </li>`;

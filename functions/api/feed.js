@@ -1,37 +1,35 @@
-import { siteOrigin } from "../lib/http.js";
+import { siteOrigin, sanitizeLang } from "../lib/http.js";
+import { getJSON } from "../lib/data.js";
 
+const MAX_ITEMS = 25;
+
+/**
+ * RSS of the latest snapshot.
+ *   /api/feed                         daily, all languages
+ *   /api/feed?lang=rust&period=weekly any language/period combination
+ */
 export async function onRequestGet({ request, env }) {
+  const url = new URL(request.url);
   const origin = siteOrigin(request, env);
-  const indexObj = await env.ARCHIVE_BUCKET.get("index.json");
-  const index = indexObj ? await indexObj.json() : { availableDates: [] };
-  const latestDate = index.availableDates?.[0];
+  const period = url.searchParams.get("period") === "weekly" ? "weekly" : "daily";
+  const lang = sanitizeLang(url.searchParams.get("lang"));
 
-  if (!latestDate) {
-    return new Response(buildFeed([], null, origin), {
-      headers: feedHeaders(),
-    });
-  }
+  const index = (await getJSON(env, "index.json")) || { availableDates: [] };
+  const date = index.availableDates?.[0] || null;
+  const data = date ? await getJSON(env, `snapshots/${date}/${period}-${lang}.json`) : null;
 
-  const key = `snapshots/${latestDate}/daily-all.json`;
-  const obj = await env.ARCHIVE_BUCKET.get(key);
-  const data = obj ? await obj.json() : { repos: [] };
-
-  return new Response(buildFeed(data.repos || [], latestDate, origin), {
-    headers: feedHeaders(),
+  return new Response(buildFeed(data?.repos || [], { date, period, lang, origin }), {
+    headers: {
+      "Content-Type": "application/rss+xml; charset=utf-8",
+      "Cache-Control": "public, max-age=3600",
+      "Access-Control-Allow-Origin": "*",
+    },
   });
 }
 
-function feedHeaders() {
-  return {
-    "Content-Type": "application/rss+xml; charset=utf-8",
-    "Cache-Control": "public, max-age=3600",
-    "Access-Control-Allow-Origin": "*",
-  };
-}
-
 function escapeXml(s) {
-  if (!s) return "";
-  return s
+  if (s == null) return "";
+  return String(s)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -39,18 +37,25 @@ function escapeXml(s) {
     .replace(/'/g, "&apos;");
 }
 
-function buildFeed(repos, date, origin) {
-  const pubDate = date ? new Date(date + "T12:00:00Z").toUTCString() : new Date().toUTCString();
+export function buildFeed(repos, { date, period = "daily", lang = "all", origin }) {
+  const pubDate = date ? new Date(`${date}T12:00:00Z`).toUTCString() : new Date().toUTCString();
+  const gainLabel = period === "weekly" ? "this week" : "today";
+  const scope = `${lang === "all" ? "" : `${lang} `}${period === "weekly" ? "weekly" : "daily"}`;
+  const qs = new URLSearchParams();
+  if (lang !== "all") qs.set("lang", lang);
+  if (period !== "daily") qs.set("period", period);
+  const self = `${origin}/api/feed${qs.toString() ? `?${qs}` : ""}`;
+
   const items = repos
-    .slice(0, 25)
+    .slice(0, MAX_ITEMS)
     .map(
       (r) => `    <item>
       <title>#${r.rank} ${escapeXml(r.name)}</title>
       <link>https://github.com/${escapeXml(r.name)}</link>
-      <comments>${escapeXml(origin)}/#/repo/${escapeXml(r.name)}</comments>
-      <guid isPermaLink="false">${escapeXml(r.name)}-${date}</guid>
+      <comments>${escapeXml(origin)}/repo/${escapeXml(r.name)}</comments>
+      <guid isPermaLink="false">${escapeXml(r.name)}-${date}-${period}-${escapeXml(lang)}</guid>
       <pubDate>${pubDate}</pubDate>
-      <description>${escapeXml(r.description || "No description")} | ${escapeXml(r.language || "Unknown")} | ★ ${r.stars || 0}${r.todayStars ? ` (+${r.todayStars} today)` : ""}</description>
+      <description>${escapeXml(r.description || "No description")} | ${escapeXml(r.language || "Unknown")} | ★ ${r.stars || 0}${r.todayStars ? ` (+${r.todayStars} ${gainLabel})` : ""}</description>
     </item>`
     )
     .join("\n");
@@ -58,12 +63,12 @@ function buildFeed(repos, date, origin) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>Snacklist — GitHub Trending</title>
+    <title>Snacklist: GitHub Trending (${escapeXml(scope)})</title>
     <link>${escapeXml(origin)}/</link>
-    <description>Daily GitHub trending repositories archive</description>
+    <description>The ${escapeXml(scope)} GitHub Trending list, archived by Snacklist</description>
     <language>en-us</language>
     <lastBuildDate>${pubDate}</lastBuildDate>
-    <atom:link href="${escapeXml(origin)}/api/feed" rel="self" type="application/rss+xml"/>
+    <atom:link href="${escapeXml(self)}" rel="self" type="application/rss+xml"/>
 ${items}
   </channel>
 </rss>`;

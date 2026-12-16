@@ -29,7 +29,11 @@ export function langBar(breakdown, { active = "all", limit = 7 } = {}) {
 }
 
 /** GitHub-style calendar of archived days. Each available day is a link. */
-export function calendar({ available, selected, end, days = 126 }) {
+/**
+ * GitHub-style day grid. `level(d)` (0-4) shades days by intensity, `title(d)` adds hover detail,
+ * `href(d)` overrides where a day links to.
+ */
+export function calendar({ available, selected, end, days = 126, level, title, href = (d) => `/archive/${d}`, label = "Archive calendar" }) {
   const weeks = calendarWeeks(end, days);
   const months = [];
   weeks.forEach((w, i) => {
@@ -46,14 +50,15 @@ export function calendar({ available, selected, end, days = 126 }) {
   });
   return html`<div class="cal" style="--weeks:${weeks.length}">
     <div class="cal-months" aria-hidden="true">${months.map((m) => html`<span style="grid-column:${m.i + 1}">${m.label}</span>`)}</div>
-    <div class="cal-grid" role="grid" aria-label="Archive calendar">
+    <div class="cal-grid" role="grid" aria-label="${label}">
       ${weeks.map((w) => html`<div class="cal-week" role="row">${w.map((d) => {
         if (!d) return html`<span class="cal-cell is-pad"></span>`;
         const has = available.has(d);
-        const label = `${formatDay(d)}${has ? "" : " (no snapshot)"}`;
+        const text = has ? `${formatDay(d)}${title ? title(d) || "" : ""}` : `${formatDay(d)} (none)`;
+        const lv = has && level ? level(d) : 0;
         return has
-          ? html`<a role="gridcell" class="cal-cell has${d === selected ? " is-selected" : ""}" href="#/archive/${d}" title="${label}" aria-label="${label}"${d === selected ? raw(' aria-current="date"') : ""}></a>`
-          : html`<span role="gridcell" class="cal-cell" title="${label}"></span>`;
+          ? html`<a role="gridcell" class="cal-cell has${lv ? ` l${lv}` : ""}${d === selected ? " is-selected" : ""}" href="${href(d)}" title="${text}" aria-label="${text}"${d === selected ? raw(' aria-current="date"') : ""}></a>`
+          : html`<span role="gridcell" class="cal-cell" title="${text}"></span>`;
       })}</div>`)}
     </div>
   </div>`;

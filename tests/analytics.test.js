@@ -79,3 +79,62 @@ describe("computeStreaks", () => {
     assert.deepEqual(s.allTime, []);
   });
 });
+
+describe("all-time history", async () => {
+  const { buildHistory, buildDays, shardKey } = await import("../scripts/analytics-core.js");
+  const { analyticsObjects } = await import("../scripts/compute-analytics.js");
+
+  const byDate = new Map([
+    ["2026-01-01", [repo("Acme/a", { todayStars: 5 }), repo("_x/y", { language: "Go", todayStars: 50 })]],
+    ["2026-01-02", [repo("acme/b", { todayStars: 7 })]],
+    ["2026-06-01", [repo("Acme/a", { todayStars: 9, rank: 2 })]],
+  ]);
+  const h = buildHistory(byDate, { now: new Date("2026-06-01T00:00:00Z") });
+
+  it("shards by lowercased owner initial", () => {
+    assert.equal(shardKey("Acme/a"), "a");
+    assert.equal(shardKey("9x/y"), "9");
+    assert.equal(shardKey("_x/y"), "_");
+    assert.deepEqual([...h.shards.keys()].sort(), ["_", "a"]);
+    assert.ok(h.shards.get("a").repos["acme/a"]);
+    assert.ok(h.shards.get("a").repos["acme/b"]);
+  });
+
+  it("keeps the full history beyond any window", () => {
+    const a = h.shards.get("a").repos["acme/a"];
+    assert.equal(a.count, 2);
+    assert.deepEqual(a.dates, ["2026-06-01", "2026-01-01"]);
+    assert.equal(a.firstSeen, "2026-01-01");
+  });
+
+  it("builds a compact name index ordered by days on trending", () => {
+    assert.deepEqual(h.names.repos[0], ["Acme/a", 2, "Rust", "2026-06-01"]);
+    assert.equal(h.total, 3);
+  });
+
+  it("computes per-day headline stats", () => {
+    const d = buildDays(byDate)["2026-01-01"];
+    assert.deepEqual(d, { count: 2, gained: 55, top: { name: "_x/y", gain: 50 }, lead: "Rust" });
+  });
+
+  it("writes index.json last so clients never see dates before their data", () => {
+    const out = buildAnalytics(byDate, { allDates: ["2026-06-01", "2026-01-02", "2026-01-01"], languages: [] });
+    const keys = analyticsObjects(out).map(([k]) => k);
+    assert.equal(keys[keys.length - 1], "index.json");
+    assert.ok(keys.includes("analytics/history/a.json"));
+    assert.ok(keys.includes("analytics/days.json"));
+    assert.ok(keys.includes("analytics/names.json"));
+  });
+
+  it("limits frequency/trends to the 90-day window but streaks/summary to all time", () => {
+    const many = new Map();
+    for (let i = 0; i < 120; i++) {
+      const d = new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10);
+      many.set(d, [repo(i < 20 ? "old/only" : "new/repo")]);
+    }
+    const out = buildAnalytics(many, { allDates: [...many.keys()].reverse(), languages: [] });
+    assert.ok(!out.frequency.repos.some((r) => r.name === "old/only"));
+    assert.equal(out.summary.totalReposTracked, 2);
+    assert.equal(out.streaks.allTime.find((s) => s.name === "old/only").longestStreak, 20);
+  });
+});

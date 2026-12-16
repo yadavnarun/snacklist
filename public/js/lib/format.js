@@ -152,3 +152,32 @@ export function calendarWeeks(endDay, nDays) {
   for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
   return weeks;
 }
+
+/** ISO-8601 week id ("2026-W50") of a YYYY-MM-DD day. Weeks start Monday. */
+export function isoWeek(day) {
+  const d = parseDay(day);
+  const dow = (d.getUTCDay() + 6) % 7; // Mon=0
+  d.setUTCDate(d.getUTCDate() - dow + 3); // Thursday of this week decides the year
+  const year = d.getUTCFullYear();
+  const week = Math.ceil(((d - Date.UTC(year, 0, 1)) / 86_400_000 + 1) / 7);
+  return `${year}-W${String(week).padStart(2, "0")}`;
+}
+
+/** [monday, sunday] of an ISO week id, or null if malformed. */
+export function weekRange(id) {
+  const m = /^(\d{4})-W(\d{2})$/.exec(id || "");
+  if (!m) return null;
+  const jan4 = new Date(Date.UTC(Number(m[1]), 0, 4));
+  const mon = new Date(jan4);
+  mon.setUTCDate(jan4.getUTCDate() - ((jan4.getUTCDay() + 6) % 7) + (Number(m[2]) - 1) * 7);
+  const start = mon.toISOString().slice(0, 10);
+  return [start, addDays(start, 6)];
+}
+
+/** Activity level 0-4 for calendar shading, from quantiles of all values. */
+export function levels(values) {
+  const sorted = [...values].filter((v) => v > 0).sort((a, b) => a - b);
+  const q = (p) => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))] ?? 0;
+  const cuts = [q(0.25), q(0.5), q(0.75)];
+  return (v) => (!v ? 0 : v <= cuts[0] ? 1 : v <= cuts[1] ? 2 : v <= cuts[2] ? 3 : 4);
+}

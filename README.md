@@ -6,12 +6,17 @@ coming back, spot breakouts, and save the ones worth a look.
 GitHub's own Trending page forgets yesterday. Snacklist keeps it.
 
 - **Today**: the current daily or weekly list, filterable by language, with star velocity, "new" and streak badges
-- **Archive**: a calendar of every snapshot; step through days with `[` and `]`
+- **Archive**: a calendar of every snapshot, shaded by stars gained; step through days with `[` and `]`
+- **Weekly recap** (`/recap/2026-W50`): newcomers, the repos that wouldn't leave, biggest days, language mix
 - **Insights**: hall of fame, live streaks, breakouts, newcomers, and language share over 7/30/90 days
-- **Repo history**: every day a repo trended, its best rank and peak day
+- **Repo history**: every day a repo has ever trended, its best rank and peak day
+- **README badge**: `![Snacklist](https://your-site/badge/owner/repo.svg)` shows how long a repo has trended
 - **Saved**: bookmarks that work signed-out (local) or sync to a `snacklist` star list on your GitHub account
 - **Keyboard first**: `⌘K` search, `j`/`k` to move, `o` open, `s` save, `?` for the rest
-- **Open data**: JSON API and an RSS feed (`/api/feed`)
+- **Shareable URLs**: real paths (`/repo/owner/name`, `/archive/2026-12-01`) with server-rendered titles and
+  descriptions, plus `/sitemap.xml`
+- **Saved alerts**: saved repos on today's list are called out on Today and ranked first on Saved
+- **Open data**: JSON API and RSS feeds per language and period (`/api/feed?lang=rust&period=weekly`)
 
 ## How it works
 
@@ -70,10 +75,11 @@ All read endpoints are public, CORS-enabled and cached.
 | `GET /api/meta` | `availableDates` (newest first) and tracked `languages` |
 | `GET /api/trending?date=YYYY-MM-DD&period=daily\|weekly&lang=rust` | One snapshot |
 | `GET /api/archive?from=&to=&period=&lang=` | Up to 90 days of snapshots |
-| `GET /api/analytics?type=summary\|frequency\|streaks\|language-trends` | Pre-computed analytics (90-day window) |
-| `GET /api/repo?name=owner/repo` | One repo's trending history |
-| `GET /api/search?q=` | Repos that trended in the last 90 days |
-| `GET /api/feed` | RSS of the latest daily list |
+| `GET /api/analytics?type=summary\|frequency\|streaks\|language-trends\|days` | Pre-computed analytics (90-day window; `days` covers all time) |
+| `GET /api/repo?name=owner/repo` | One repo's all-time trending history |
+| `GET /api/search?q=` | Repos that have ever trended |
+| `GET /api/feed?lang=&period=` | RSS of the latest list |
+| `GET /badge/owner/repo.svg` | README badge |
 | `GET /api/health` | Last scrape status |
 
 ## Deploying your own

@@ -31,6 +31,8 @@ export const api = {
   summary: () => getJSON("/api/analytics?type=summary"),
   frequency: () => getJSON("/api/analytics?type=frequency"),
   streaks: () => getJSON("/api/analytics?type=streaks"),
+  days: () => getJSON("/api/analytics?type=days"),
+  repo: (name) => getJSON(`/api/repo?${qs({ name })}`),
   languageTrends: () => getJSON("/api/analytics?type=language-trends"),
   health: () => getJSON("/api/health", { ttl: 60_000 }),
   snapshot: ({ date, period = "daily", lang = "all" }) => getJSON(`/api/trending?${qs({ date, period, lang })}`),

@@ -5,8 +5,9 @@ Read ONLY this file before each iteration. Check done-tasks.md only if unsure wh
 
 ## TBD
 
-- Per-day star totals in index.json so the archive calendar can shade by activity, not just presence
-- Insights: per-language drill-down page (#/insights?lang=rust)
-- Repo history beyond 90 days (frequency.json only covers the analytics window)
+- Insights: per-language drill-down page (/insights?lang=rust)
 - Real streak/new badges on weekly lists (currently daily-only)
 - Playwright smoke test in CI (desktop + 390px) using the local seeder
+- Insights over all-time history (hall of fame currently uses the 90-day window)
+- OG images per page (dynamic SVG/PNG card for repo + recap shares)
+- Recap: compare with previous week (rank movers, language shift)

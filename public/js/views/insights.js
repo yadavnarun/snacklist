@@ -4,6 +4,7 @@ import { formatNum, formatFull, formatDay, addDays, daysBetween, plural } from "
 import { repoName, langDot, saveButton, emptyState, errorState } from "../ui/repo-list.js";
 import { dotStrip, langShareChart, meter } from "../ui/charts.js";
 import { icon } from "../ui/icons.js";
+import { setQueryParams } from "../router.js";
 
 const RANGES = { 7: "7 days", 30: "30 days", 90: "90 days" };
 
@@ -28,9 +29,7 @@ export async function renderInsights(el, { params }) {
   draw();
   on(el, "click", "[data-range]", (e, b) => {
     range = Number(b.dataset.range);
-    const p = new URLSearchParams(location.hash.split("?")[1] || "");
-    p.set("range", range);
-    history.replaceState(null, "", `#/insights?${p}`);
+    setQueryParams({ range: range === 30 ? null : range });
     draw();
   });
 }
@@ -88,7 +87,7 @@ function view({ meta, frequency, streaks, langTrends }, range) {
         ${hall.length ? html`<ol class="ranked">${hall.map((r, i) => html`<li>
           <span class="ranked-n">${i + 1}</span>
           <div class="ranked-main">
-            <div class="ranked-title">${repoName(r.name, `#/repo/${r.name}`)}${langDot(r.language, r.languageColor)}</div>
+            <div class="ranked-title">${repoName(r.name, `/repo/${r.name}`)}${langDot(r.language, r.languageColor)}</div>
             ${dotStrip(r.dates || [], { end: latest, days: range })}
           </div>
           <span class="ranked-val"><strong>${r.inRange}</strong> days</span>
@@ -99,12 +98,12 @@ function view({ meta, frequency, streaks, langTrends }, range) {
 
       <section class="panel">
         <header class="panel-head"><h2>${icon("flame")}On a streak</h2><p>Trending every day, right now</p></header>
-        ${current.length ? html`<ol class="mini">${current.map((s) => html`<li>${repoName(s.name, `#/repo/${s.name}`)}<span class="mini-val">${s.streak}d</span><span class="mini-sub">since ${formatDay(s.since, { month: "short", day: "numeric" })}</span></li>`)}</ol>` : emptyMini("No repo is on a 2+ day streak.")}
+        ${current.length ? html`<ol class="mini">${current.map((s) => html`<li>${repoName(s.name, `/repo/${s.name}`)}<span class="mini-val">${s.streak}d</span><span class="mini-sub">since ${formatDay(s.since, { month: "short", day: "numeric" })}</span></li>`)}</ol>` : emptyMini("No repo is on a 2+ day streak.")}
       </section>
 
       <section class="panel">
         <header class="panel-head"><h2>${icon("sparkle")}Breakouts</h2><p>Biggest single-day star gains</p></header>
-        ${breakouts.length ? html`<ol class="mini">${breakouts.map((r) => html`<li>${repoName(r.name, `#/repo/${r.name}`)}<span class="mini-val up">+${formatNum(r.maxStars)}</span>${meter(r.maxStars, breakMax)}</li>`)}</ol>` : emptyMini()}
+        ${breakouts.length ? html`<ol class="mini">${breakouts.map((r) => html`<li>${repoName(r.name, `/repo/${r.name}`)}<span class="mini-val up">+${formatNum(r.maxStars)}</span>${meter(r.maxStars, breakMax)}</li>`)}</ol>` : emptyMini()}
       </section>
 
       <section class="panel panel-wide">
@@ -114,17 +113,17 @@ function view({ meta, frequency, streaks, langTrends }, range) {
 
       <section class="panel">
         <header class="panel-head"><h2>New this week</h2><p>First appeared in the last 7 days</p></header>
-        ${newcomers.length ? html`<ol class="mini">${newcomers.map((r) => html`<li>${repoName(r.name, `#/repo/${r.name}`)}<span class="mini-val up">+${formatNum(r.maxStars)}</span><span class="mini-sub">${formatDay(r.firstSeen, { month: "short", day: "numeric" })}</span></li>`)}</ol>` : emptyMini("No newcomers this week.")}
+        ${newcomers.length ? html`<ol class="mini">${newcomers.map((r) => html`<li>${repoName(r.name, `/repo/${r.name}`)}<span class="mini-val up">+${formatNum(r.maxStars)}</span><span class="mini-sub">${formatDay(r.firstSeen, { month: "short", day: "numeric" })}</span></li>`)}</ol>` : emptyMini("No newcomers this week.")}
       </section>
 
       <section class="panel">
         <header class="panel-head"><h2>Grew the most</h2><p>Total stars gained while on Trending</p></header>
-        ${growth.length ? html`<ol class="mini">${growth.map((r) => html`<li>${repoName(r.name, `#/repo/${r.name}`)}<span class="mini-val up">+${formatNum(r.grew)}</span><span class="mini-sub">over ${daysBetween(r.firstSeen, r.lastSeen)}d</span></li>`)}</ol>` : emptyMini()}
+        ${growth.length ? html`<ol class="mini">${growth.map((r) => html`<li>${repoName(r.name, `/repo/${r.name}`)}<span class="mini-val up">+${formatNum(r.grew)}</span><span class="mini-sub">over ${daysBetween(r.firstSeen, r.lastSeen)}d</span></li>`)}</ol>` : emptyMini()}
       </section>
 
       ${longest.length ? html`<section class="panel">
         <header class="panel-head"><h2>Longest runs</h2><p>Consecutive days on Trending</p></header>
-        <ol class="mini">${longest.map((s) => html`<li>${repoName(s.name, `#/repo/${s.name}`)}<span class="mini-val">${s.longestStreak}d</span><span class="mini-sub">${formatDay(s.from, { month: "short", day: "numeric" })}–${formatDay(s.to, { month: "short", day: "numeric" })}</span></li>`)}</ol>
+        <ol class="mini">${longest.map((s) => html`<li>${repoName(s.name, `/repo/${s.name}`)}<span class="mini-val">${s.longestStreak}d</span><span class="mini-sub">${formatDay(s.from, { month: "short", day: "numeric" })}–${formatDay(s.to, { month: "short", day: "numeric" })}</span></li>`)}</ol>
       </section>` : ""}
     </div>
   </div>`;
