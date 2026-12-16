@@ -1,108 +1,121 @@
-import { scrapeAll } from "./scrape.js";
+// Seeds the LOCAL dev R2 bucket (via the localhost-only /api/_seed endpoint) with realistic data.
+//
+//   npm run seed              # today's real trending + 30 days of synthetic history
+//   npm run seed -- --days 60
+//
+// History before today is SYNTHETIC: it is derived from today's real repos so the Archive and
+// Insights pages have something to show locally. It never touches production storage.
 
-const DEV_URL = "http://localhost:8788";
+import { parseRepos } from "./scrape.js";
+import { buildAnalytics } from "./analytics-core.js";
+
+const DEV_URL = process.env.DEV_URL || "http://localhost:8788";
+const days = Number(process.argv[process.argv.indexOf("--days") + 1]) || 30;
+const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36";
 
 async function putR2(key, data) {
   const res = await fetch(`${DEV_URL}/api/_seed?key=${encodeURIComponent(key)}`, {
     method: "PUT",
     body: JSON.stringify(data),
-    headers: { "Content-Type": "application/json" },
   });
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`PUT ${key} failed: ${res.status} ${text}`);
+  if (!res.ok) throw new Error(`PUT ${key} failed: ${res.status} ${await res.text()}`);
+}
+
+async function scrape(period) {
+  const html = await fetch(`https://github.com/trending?since=${period}`, { headers: { "User-Agent": UA } }).then((r) => r.text());
+  return parseRepos(html, period, "all");
+}
+
+// Deterministic PRNG so repeated seeds look the same.
+function rng(seed) {
+  return () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+}
+
+function isoDaysAgo(n) {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() - n);
+  return d.toISOString().split("T")[0];
+}
+
+function synthDay(pool, date, rand, period) {
+  // Each repo has a "popularity" that makes some recur for long streaks and others appear once.
+  const picked = pool
+    .map((r, i) => ({ r, score: rand() * 2 + (1 - i / pool.length) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 12 + Math.floor(rand() * 13));
+  return {
+    date,
+    period,
+    language: "all",
+    fetchedAt: `${date}T12:00:00.000Z`,
+    repos: picked.map(({ r }, i) => ({
+      ...r,
+      rank: i + 1,
+      stars: Math.max(10, Math.round(r.stars * (0.85 + rand() * 0.15))),
+      todayStars: Math.max(5, Math.round((r.todayStars || 50) * (0.3 + rand() * 1.2) * (period === "weekly" ? 4 : 1))),
+    })),
+  };
+}
+
+function byLanguage(snapshot) {
+  const groups = new Map();
+  for (const r of snapshot.repos) {
+    if (!r.language) continue;
+    const slug = r.language.toLowerCase();
+    if (!groups.has(slug)) groups.set(slug, []);
+    groups.get(slug).push(r);
   }
+  return [...groups].map(([slug, repos]) => [slug, { ...snapshot, language: slug, repos: repos.map((r, i) => ({ ...r, rank: i + 1 })) }]);
 }
 
 async function main() {
-  console.log("Scraping GitHub trending for local seed...");
+  console.log("Scraping today's GitHub trending...");
+  const [daily, weekly] = await Promise.all([scrape("daily"), scrape("weekly")]);
+  console.log(`Daily: ${daily.repos.length} repos, Weekly: ${weekly.repos.length} repos`);
 
-  const dailyHtml = await fetch("https://github.com/trending?since=daily", {
-    headers: {
-      "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
-    },
-  }).then((r) => r.text());
+  const pool = [...new Map([...daily.repos, ...weekly.repos].map((r) => [r.name, r])).values()];
+  const rand = rng(42);
+  const snapshots = new Map(); // key -> data
+  const dailyAllByDate = new Map();
 
-  const weeklyHtml = await fetch("https://github.com/trending?since=weekly", {
-    headers: {
-      "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
-    },
-  }).then((r) => r.text());
-
-  const { parseRepos } = await import("./scrape.js");
-  const today = new Date().toISOString().split("T")[0];
-
-  const dailyData = parseRepos(dailyHtml, "daily", "all");
-  const weeklyData = parseRepos(weeklyHtml, "weekly", "all");
-
-  console.log(`Daily: ${dailyData.repos.length} repos, Weekly: ${weeklyData.repos.length} repos`);
-
-  await putR2(`snapshots/${today}/daily-all.json`, dailyData);
-  await putR2(`snapshots/${today}/weekly-all.json`, weeklyData);
-
-  const langs = new Set();
-  for (const r of [...dailyData.repos, ...weeklyData.repos]) {
-    if (r.language) langs.add(r.language.toLowerCase());
-  }
-
-  const summary = {
-    totalReposTracked: new Set([...dailyData.repos, ...weeklyData.repos].map((r) => r.name)).size,
-    daysArchived: 1,
-    languagesTracked: langs.size,
-    lastUpdated: new Date().toISOString(),
-    oldestSnapshot: today,
-  };
-
-  const index = {
-    lastUpdated: new Date().toISOString(),
-    availableDates: [today],
-    languages: [...langs].sort(),
-  };
-
-  const frequency = {
-    computedAt: new Date().toISOString(),
-    window: "90d",
-    repos: dailyData.repos.map((r) => ({
-      name: r.name,
-      count: 1,
-      firstSeen: today,
-      lastSeen: today,
-    })),
-  };
-
-  const streaks = {
-    computedAt: new Date().toISOString(),
-    current: [],
-    allTime: [],
-  };
-
-  const langTrends = {
-    computedAt: new Date().toISOString(),
-    window: "90d",
-    trends: {},
-  };
-  for (const r of dailyData.repos) {
-    if (r.language) {
-      if (!langTrends.trends[r.language]) langTrends.trends[r.language] = [];
-      const existing = langTrends.trends[r.language].find((e) => e.date === today);
-      if (existing) existing.count++;
-      else langTrends.trends[r.language].push({ date: today, count: 1 });
+  for (let n = days - 1; n >= 0; n--) {
+    const date = isoDaysAgo(n);
+    const d = n === 0 ? { ...daily, date } : synthDay(pool, date, rand, "daily");
+    const w = n === 0 ? { ...weekly, date } : synthDay(pool, date, rand, "weekly");
+    if (n !== 0 && rand() < 0.08) continue; // simulate the odd missed scrape
+    dailyAllByDate.set(date, d.repos);
+    for (const [period, snap] of [["daily", d], ["weekly", w]]) {
+      snapshots.set(`snapshots/${date}/${period}-all.json`, snap);
+      for (const [slug, s] of byLanguage(snap)) snapshots.set(`snapshots/${date}/${period}-${slug}.json`, s);
     }
   }
 
-  await Promise.all([
-    putR2("analytics/summary.json", summary),
-    putR2("analytics/frequency.json", frequency),
-    putR2("analytics/streaks.json", streaks),
-    putR2("analytics/language-trends.json", langTrends),
-    putR2("index.json", index),
-  ]);
+  const allDates = [...dailyAllByDate.keys()].sort().reverse();
+  const languages = [...new Set([...snapshots.keys()].map((k) => k.match(/daily-(.+)\.json$/)?.[1]).filter((l) => l && l !== "all"))].sort();
+  const out = buildAnalytics(dailyAllByDate, { allDates, languages });
 
-  console.log("Local R2 seeded successfully!");
-  console.log(`Open http://localhost:8788 to see the site`);
+  const entries = [
+    ...snapshots,
+    ["analytics/frequency.json", out.frequency],
+    ["analytics/streaks.json", out.streaks],
+    ["analytics/language-trends.json", out.languageTrends],
+    ["analytics/summary.json", out.summary],
+    ["index.json", out.index],
+    ["health.json", { lastScrape: new Date().toISOString(), status: "ok", languages }],
+  ];
+  for (let i = 0; i < entries.length; i += 20) {
+    await Promise.all(entries.slice(i, i + 20).map(([k, v]) => putR2(k, v)));
+  }
+
+  console.log(`Seeded ${entries.length} objects (${allDates.length} days, ${languages.length} languages).`);
+  console.log(`Open ${DEV_URL}`);
 }
 
 main().catch((err) => {
-  console.error("Seed failed:", err);
+  console.error("Seed failed:", err.message);
+  console.error(`Is the dev server running? Start it with: npm run dev`);
   process.exit(1);
 });

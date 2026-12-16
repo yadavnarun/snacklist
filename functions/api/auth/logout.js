@@ -1,10 +1,6 @@
 import { clearSessionCookie } from "../../lib/auth.js";
+import { privateJson } from "../../lib/http.js";
 
 export async function onRequestPost() {
-  return new Response(JSON.stringify({ ok: true }), {
-    headers: {
-      "Content-Type": "application/json",
-      "Set-Cookie": clearSessionCookie(),
-    },
-  });
+  return privateJson({ ok: true }, { headers: { "Set-Cookie": clearSessionCookie() } });
 }

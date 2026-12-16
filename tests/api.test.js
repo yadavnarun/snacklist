@@ -327,7 +327,7 @@ describe("archive API", () => {
 
 describe("feed API", () => {
   it("returns valid RSS XML when no data exists", async () => {
-    const res = await feed({ env: makeEnv() });
+    const res = await feed({ request: makeRequest("https://snack.test/api/feed"), env: makeEnv() });
     assert.equal(res.headers.get("Content-Type"), "application/rss+xml; charset=utf-8");
     const body = await res.text();
     assert.ok(body.includes("<rss version"));
@@ -347,7 +347,7 @@ describe("feed API", () => {
       "index.json": { availableDates: ["2026-04-27"] },
       "snapshots/2026-04-27/daily-all.json": { repos },
     });
-    const res = await feed({ env });
+    const res = await feed({ request: makeRequest("https://snack.test/api/feed"), env });
     const body = await res.text();
     const itemCount = (body.match(/<item>/g) || []).length;
     assert.equal(itemCount, 25);
@@ -362,7 +362,7 @@ describe("feed API", () => {
         repos: [{ rank: 1, name: "user/test&repo", description: '<script>"hello"</script>', stars: 10 }],
       },
     });
-    const res = await feed({ env });
+    const res = await feed({ request: makeRequest("https://snack.test/api/feed"), env });
     const body = await res.text();
     assert.ok(body.includes("&amp;"));
     assert.ok(body.includes("&lt;script&gt;"));

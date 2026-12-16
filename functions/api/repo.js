@@ -1,47 +1,18 @@
-export async function onRequestGet({ request, env }) {
-  const url = new URL(request.url);
-  const name = (url.searchParams.get("name") || "").trim();
+import { publicJson, isValidRepoName } from "../lib/http.js";
 
-  if (!name || !name.includes("/")) {
-    return Response.json(
-      { error: "Missing or invalid repo name. Use ?name=owner/repo" },
-      { status: 400, headers: corsHeaders() }
-    );
+export async function onRequestGet({ request, env }) {
+  const name = (new URL(request.url).searchParams.get("name") || "").trim();
+  if (!isValidRepoName(name)) {
+    return publicJson({ error: "Missing or invalid repo name. Use ?name=owner/repo" }, { status: 400 });
   }
 
   const frequency = await env.ARCHIVE_BUCKET.get("analytics/frequency.json");
-  if (!frequency) {
-    return Response.json(
-      { error: "No analytics data available" },
-      { status: 404, headers: corsHeaders() }
-    );
-  }
+  if (!frequency) return publicJson({ error: "No analytics data available" }, { status: 404 });
 
   const data = await frequency.json();
-  const repo = (data.repos || []).find((r) => r.name === name);
+  const lower = name.toLowerCase();
+  const repo = (data.repos || []).find((r) => r.name.toLowerCase() === lower);
+  if (!repo) return publicJson({ error: "Repo not found in trending history", name }, { status: 404 });
 
-  if (!repo) {
-    return Response.json(
-      { error: "Repo not found in trending history", name },
-      { status: 404, headers: corsHeaders() }
-    );
-  }
-
-  return Response.json(
-    { repo },
-    {
-      headers: {
-        ...corsHeaders(),
-        "Content-Type": "application/json",
-        "Cache-Control": "public, max-age=1800",
-      },
-    }
-  );
-}
-
-function corsHeaders() {
-  return {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET, OPTIONS",
-  };
+  return publicJson({ repo }, { maxAge: 1800 });
 }

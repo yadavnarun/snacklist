@@ -5,6 +5,13 @@ on:
     - cron: "0 12,22 * * *"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: scrape
+  cancel-in-progress: false
+
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
@@ -21,6 +28,9 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      - name: Parser tests
+        run: node --test tests/scrape.test.js tests/analytics.test.js
 
       - name: Run scraper
         env:

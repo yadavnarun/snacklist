@@ -1,10 +1,13 @@
-export async function onRequestGet({ env }) {
+import { siteOrigin } from "../lib/http.js";
+
+export async function onRequestGet({ request, env }) {
+  const origin = siteOrigin(request, env);
   const indexObj = await env.ARCHIVE_BUCKET.get("index.json");
   const index = indexObj ? await indexObj.json() : { availableDates: [] };
   const latestDate = index.availableDates?.[0];
 
   if (!latestDate) {
-    return new Response(buildFeed([], null), {
+    return new Response(buildFeed([], null, origin), {
       headers: feedHeaders(),
     });
   }
@@ -13,7 +16,7 @@ export async function onRequestGet({ env }) {
   const obj = await env.ARCHIVE_BUCKET.get(key);
   const data = obj ? await obj.json() : { repos: [] };
 
-  return new Response(buildFeed(data.repos || [], latestDate), {
+  return new Response(buildFeed(data.repos || [], latestDate, origin), {
     headers: feedHeaders(),
   });
 }
@@ -36,7 +39,7 @@ function escapeXml(s) {
     .replace(/'/g, "&apos;");
 }
 
-function buildFeed(repos, date) {
+function buildFeed(repos, date, origin) {
   const pubDate = date ? new Date(date + "T12:00:00Z").toUTCString() : new Date().toUTCString();
   const items = repos
     .slice(0, 25)
@@ -44,6 +47,7 @@ function buildFeed(repos, date) {
       (r) => `    <item>
       <title>#${r.rank} ${escapeXml(r.name)}</title>
       <link>https://github.com/${escapeXml(r.name)}</link>
+      <comments>${escapeXml(origin)}/#/repo/${escapeXml(r.name)}</comments>
       <guid isPermaLink="false">${escapeXml(r.name)}-${date}</guid>
       <pubDate>${pubDate}</pubDate>
       <description>${escapeXml(r.description || "No description")} | ${escapeXml(r.language || "Unknown")} | ★ ${r.stars || 0}${r.todayStars ? ` (+${r.todayStars} today)` : ""}</description>
@@ -55,11 +59,11 @@ function buildFeed(repos, date) {
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
     <title>Snacklist — GitHub Trending</title>
-    <link>https://snacklist.narun.in</link>
+    <link>${escapeXml(origin)}/</link>
     <description>Daily GitHub trending repositories archive</description>
     <language>en-us</language>
     <lastBuildDate>${pubDate}</lastBuildDate>
-    <atom:link href="https://snacklist.narun.in/api/feed" rel="self" type="application/rss+xml"/>
+    <atom:link href="${escapeXml(origin)}/api/feed" rel="self" type="application/rss+xml"/>
 ${items}
   </channel>
 </rss>`;

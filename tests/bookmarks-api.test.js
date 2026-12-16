@@ -30,7 +30,7 @@ class MockD1 {
         } else if (sql.includes("DELETE FROM bookmarks WHERE github_id = ?")) {
           const [gid] = this._binds;
           self.bookmarks = self.bookmarks.filter((b) => b.github_id !== gid);
-        } else if (sql.includes("INSERT INTO bookmarks")) {
+        } else if (/INSERT (OR IGNORE )?INTO bookmarks/.test(sql)) {
           const [gid, repo] = this._binds;
           if (!self.bookmarks.find((b) => b.github_id === gid && b.repo_name === repo)) {
             self.bookmarks.push({ github_id: gid, repo_name: repo, created_at: new Date().toISOString() });

@@ -1,19 +1,21 @@
-export async function onRequestGet({ env }) {
-  const clientId = env.GITHUB_CLIENT_ID;
-  if (!clientId) {
-    return new Response(JSON.stringify({ error: "OAuth not configured" }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
+import { siteOrigin } from "../../lib/http.js";
+
+// `public_repo` is the narrowest classic OAuth scope GitHub accepts for starring repos;
+// `user` is required to read and edit star lists.
+const SCOPES = "user public_repo";
+
+export async function onRequestGet({ request, env }) {
+  if (!env.GITHUB_CLIENT_ID) {
+    return Response.json({ error: "OAuth not configured" }, { status: 500 });
   }
 
   const state = [...crypto.getRandomValues(new Uint8Array(16))]
     .map((b) => b.toString(16).padStart(2, "0")).join("");
 
   const params = new URLSearchParams({
-    client_id: clientId,
-    redirect_uri: `${env.SITE_URL || "https://snacklist.narun.in"}/api/auth/callback`,
-    scope: "user public_repo",
+    client_id: env.GITHUB_CLIENT_ID,
+    redirect_uri: `${siteOrigin(request, env)}/api/auth/callback`,
+    scope: SCOPES,
     state,
   });
 
