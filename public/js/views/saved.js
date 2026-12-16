@@ -6,6 +6,7 @@ import { repoName, langDot, saveButton, emptyState } from "../ui/repo-list.js";
 import { icon } from "../ui/icons.js";
 
 export async function renderSaved(el) {
+  mount(el, html`<div class="page"><header class="page-head"><p class="eyebrow">Saved</p><h1>Your snacklist</h1></header><i class="sk sk-card"></i></div>`);
   // Today's daily list, so saved repos that are trending right now float to the top.
   const [freq, today] = await Promise.all([
     frequencyIndex(),

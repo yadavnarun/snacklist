@@ -77,11 +77,21 @@ try {
     }
   };
   const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
-  const evaluate = async (expression) => (await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result.result?.value;
+  // A navigation mid-evaluate destroys the context; retry once, then surface the CDP error.
+  const evaluate = async (expression, retry = true) => {
+    const res = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+    if (res.result?.result) return res.result.result.value;
+    if (retry) {
+      await sleep(500);
+      return evaluate(expression, false);
+    }
+    throw new Error(`evaluate failed: ${res.error?.message || JSON.stringify(res.result?.exceptionDetails || res).slice(0, 200)}`);
+  };
   const settle = () => evaluate(`new Promise((done) => {
-    const ready = () => document.querySelector(".view") && !document.querySelector(".view .sk");
+    // Ready = the view has rendered a heading and no loading skeletons remain.
+    const ready = () => document.querySelector(".view h1") && !document.querySelector(".view .sk");
     const t0 = Date.now();
-    (function poll() { ready() || Date.now() - t0 > 8000 ? done(true) : setTimeout(poll, 100); })();
+    (function poll() { ready() || Date.now() - t0 > 12000 ? done(true) : setTimeout(poll, 100); })();
   })`);
   const inspect = () => evaluate(`(() => {
     const vw = document.documentElement.clientWidth;

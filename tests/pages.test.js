@@ -172,6 +172,23 @@ describe("language pages", async () => {
     assert.equal(title, "Jupyter Notebook on GitHub Trending · Snacklist");
   });
 
+  it("spells the language properly before the all-time index exists", async () => {
+    let served;
+    globalThis.HTMLRewriter = class {
+      on(sel, h) { (this.h ||= []).push([sel, h]); return this; }
+      transform(res) { served = this.h; return res; }
+    };
+    const env = makeEnv({
+      "index.json": { languages: ["c#"] },
+      "analytics/language-trends.json": { trends: { "C#": [] } },
+    });
+    env.ASSETS = { fetch: async () => new Response("<html></html>") };
+    await langPage({ request: new Request("https://s.example/lang/c%23"), env, params: { path: ["c%23"] } });
+    let title;
+    served.find(([sel]) => sel === "title")[1].element({ setInnerContent: (v) => (title = v) });
+    assert.equal(title, "C# on GitHub Trending · Snacklist");
+  });
+
   it("lists language pages in the sitemap", async () => {
     const env = makeEnv({ "index.json": { availableDates: ["2026-12-02"], languages: ["c#", "jupyter notebook"] } });
     const xml = await (await sitemap({ request: { url: "https://s.example/sitemap.xml" }, env })).text();
