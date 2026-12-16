@@ -386,7 +386,8 @@ function boot() {
     .catch(() => {});
 
   if ("serviceWorker" in navigator && location.hostname !== "localhost") {
-    navigator.serviceWorker.register("/sw.js").catch(() => {});
+    // Check for a new worker on every load so fixes to caching roll out right after a deploy.
+    navigator.serviceWorker.register("/sw.js").then((reg) => reg.update()).catch(() => {});
   }
 }
 
