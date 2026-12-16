@@ -40,25 +40,58 @@ describe("security headers", () => {
     }
   });
 
-  it("middleware adds HTML CSP to pages and a locked-down CSP to everything else", async () => {
-    const html = await middleware({ next: async () => new Response("<p>", { headers: { "Content-Type": "text/html; charset=utf-8" } }) });
-    assert.equal(html.headers.get("Content-Security-Policy"), CSP);
+  it("middleware adds a per-response nonce CSP to pages and a locked-down CSP to everything else", async () => {
+    const page = () => middleware({ request: new Request("https://s.example/"), next: async () => new Response("<p>", { headers: { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": CSP } }) });
+    const html = await page();
+    const csp = html.headers.get("Content-Security-Policy");
+    // Cloudflare's injected bot-detection script reuses the header's nonce (it embeds a per-request
+    // ray id, so a hash can't allow it). Static shells arrive with _headers' CSP; it must be replaced.
+    const nonce = csp.match(/script-src 'nonce-([A-Za-z0-9+/=]{22,})' /)?.[1];
+    assert.ok(nonce, csp);
+    assert.equal(csp.replace(`'nonce-${nonce}' `, ""), CSP);
+    assert.ok(!/script-src[^;]*unsafe-inline/.test(csp), "no unsafe-inline scripts");
+    assert.notEqual((await page()).headers.get("Content-Security-Policy"), csp, "nonce must differ per response");
     assert.equal(html.headers.get("Strict-Transport-Security"), BASE_HEADERS["Strict-Transport-Security"]);
-    const json = await middleware({ next: async () => new Response("{}", { status: 404, headers: { "Content-Type": "application/json" } }) });
+    const json = await middleware({ request: new Request("https://s.example/"), next: async () => new Response("{}", { status: 404, headers: { "Content-Type": "application/json" } }) });
     assert.equal(json.headers.get("Content-Security-Policy"), CSP_NON_HTML);
     assert.equal(json.status, 404);
     assert.equal(json.headers.get("X-Content-Type-Options"), "nosniff");
   });
 
-  it("keeps an existing CSP (pages render the shell, which already carries one)", () => {
-    const res = withSecurityHeaders(new Response("", { headers: { "Content-Security-Policy": "x" } }));
+  it("strips the body from HEAD responses", async () => {
+    const res = await middleware({
+      request: new Request("https://s.example/api/meta", { method: "HEAD" }),
+      next: async () => new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } }),
+    });
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("Content-Type"), "application/json");
+    assert.equal(await res.text(), "");
+  });
+
+  it("every public GET Function answers HEAD as GET; auth/user endpoints don't", async () => {
+    const files = walkFns("functions").filter((f) => !f.includes("/lib/") && !f.endsWith("_middleware.js"));
+    for (const f of files) {
+      const mod = await import(new URL(`../${f}`, import.meta.url));
+      if (!mod.onRequestGet) continue;
+      const privateFn = /\/(auth|bookmarks)/.test(f);
+      assert.equal(typeof mod.onRequestHead, privateFn ? "undefined" : "function", f);
+    }
+    const { headFromGet } = await import("../functions/lib/head.js");
+    let method;
+    await headFromGet((ctx) => ((method = ctx.request.method), new Response("")))({ request: new Request("https://s.example/", { method: "HEAD" }), env: {} });
+    assert.equal(method, "GET");
+  });
+
+  it("keeps an existing CSP on non-HTML responses", () => {
+    const res = withSecurityHeaders(new Response("", { headers: { "Content-Type": "image/svg+xml", "Content-Security-Policy": "x" } }));
     assert.equal(res.headers.get("Content-Security-Policy"), "x");
   });
 });
 
 describe("_routes.json", () => {
   const routes = JSON.parse(readFileSync("public/_routes.json", "utf8"));
-  const matches = (path) => routes.include.some((p) => (p.endsWith("/*") ? path === p.slice(0, -2) || path.startsWith(p.slice(0, -1)) : path === p));
+  const hit = (list, path) => list.some((p) => (p.endsWith("/*") ? path === p.slice(0, -2) || path.startsWith(p.slice(0, -1)) : path === p));
+  const matches = (path) => hit(routes.include, path) && !hit(routes.exclude, path);
 
   // Every function file maps to a URL; each must be routed to Functions or it would 404/SPA-fallback.
   function walk(dir) {
@@ -74,6 +107,21 @@ describe("_routes.json", () => {
   });
 
   it("keeps static assets off Functions (free-tier invocations)", () => {
-    for (const p of ["/", "/js/main.js", "/css/app.css", "/assets/favicon.svg", "/sw.js", "/manifest.json"]) assert.ok(!matches(p), p);
+    for (const p of ["/js/main.js", "/js/views/repo.js", "/css/app.css", "/assets/favicon.svg", "/sw.js", "/manifest.json"]) assert.ok(!matches(p), p);
+  });
+
+  it("serves every HTML page through the middleware (nonce CSP), including / and SPA fallbacks", () => {
+    for (const p of ["/", "/some/unknown/path", "/repo/a/b", "/saved"]) assert.ok(matches(p), p);
+  });
+
+  it("excludes every top-level static file and folder", () => {
+    for (const f of readdirSync("public").filter((f) => !f.startsWith("_") && f !== "index.html")) {
+      const path = statSync(join("public", f)).isDirectory() ? `/${f}/x` : `/${f}`;
+      assert.ok(!matches(path), `${path} would invoke Functions`);
+    }
   });
 });
+
+function walkFns(dir) {
+  return readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? walkFns(join(dir, f)) : [join(dir, f)]));
+}

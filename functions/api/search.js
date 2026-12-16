@@ -1,3 +1,4 @@
+import { headFromGet } from "../lib/head.js";
 import { publicJson } from "../lib/http.js";
 import { getJSON } from "../lib/data.js";
 import { edgeCached } from "../lib/edge-cache.js";
@@ -41,3 +42,5 @@ async function search({ request, env }) {
   const results = rankMatches([...byName.values()], q);
   return publicJson({ results: results.slice(0, MAX_RESULTS), query: q, total: results.length }, { maxAge: 1800 });
 }
+
+export const onRequestHead = headFromGet(onRequestGet);

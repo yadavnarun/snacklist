@@ -1,3 +1,4 @@
+import { headFromGet } from "../lib/head.js";
 import { isValidRepoName } from "../lib/http.js";
 import { getRepoHistory } from "../lib/data.js";
 import { badgeMessage, renderBadge } from "../lib/badge.js";
@@ -24,3 +25,5 @@ async function handle({ params, env }) {
 export function onRequestGet(ctx) {
   return edgeCached(ctx, () => handle(ctx));
 }
+
+export const onRequestHead = headFromGet(onRequestGet);

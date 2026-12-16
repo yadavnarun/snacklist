@@ -1,3 +1,4 @@
+import { headFromGet } from "../lib/head.js";
 import { renderShell } from "../lib/page.js";
 import { langMeta } from "../lib/page-meta.js";
 import { getJSON } from "../lib/data.js";
@@ -21,3 +22,5 @@ export async function onRequestGet(ctx) {
   // names.json is sorted by days on trending, so the first match leads.
   return renderShell(ctx, langMeta(display, { repos: rows.length, leader: rows[0]?.[0] || null, leaderDays: rows[0]?.[1] || 0 }));
 }
+
+export const onRequestHead = headFromGet(onRequestGet);

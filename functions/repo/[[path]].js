@@ -1,3 +1,4 @@
+import { headFromGet } from "../lib/head.js";
 import { renderShell } from "../lib/page.js";
 import { repoMeta } from "../lib/page-meta.js";
 import { getRepoHistory } from "../lib/data.js";
@@ -10,3 +11,5 @@ export async function onRequestGet(ctx) {
   const canonicalName = repo?.name || name;
   return renderShell(ctx, { ...repoMeta(canonicalName, repo), path: `/repo/${canonicalName}` });
 }
+
+export const onRequestHead = headFromGet(onRequestGet);

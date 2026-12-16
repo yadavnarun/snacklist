@@ -1,20 +1,14 @@
 {
   "version": 1,
-  "description": "Paths that invoke Pages Functions; everything else is served as a static asset. Kept in sync with functions/ by tests/security-headers.test.js.",
+  "description": "All HTML and Function paths invoke Functions (HTML needs a per-response CSP nonce); static asset folders/files are excluded. Checked by tests/security-headers.test.js.",
   "include": [
-    "/api/*",
-    "/badge/*",
-    "/repo/*",
-    "/archive",
-    "/archive/*",
-    "/recap",
-    "/recap/*",
-    "/lang",
-    "/lang/*",
-    "/insights",
-    "/saved",
-    "/sitemap.xml",
-    "/robots.txt"
+    "/*"
   ],
-  "exclude": []
+  "exclude": [
+    "/js/*",
+    "/css/*",
+    "/assets/*",
+    "/sw.js",
+    "/manifest.json"
+  ]
 }

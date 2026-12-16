@@ -1,3 +1,4 @@
+import { headFromGet } from "../lib/head.js";
 import { publicJson, isValidRepoName } from "../lib/http.js";
 import { getRepoHistory } from "../lib/data.js";
 import { edgeCached } from "../lib/edge-cache.js";
@@ -16,3 +17,5 @@ async function handle({ request, env }) {
 export function onRequestGet(ctx) {
   return edgeCached(ctx, () => handle(ctx));
 }
+
+export const onRequestHead = headFromGet(onRequestGet);

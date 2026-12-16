@@ -1,3 +1,4 @@
+import { headFromGet } from "../lib/head.js";
 import { siteOrigin, sanitizeLang } from "../lib/http.js";
 import { getJSON } from "../lib/data.js";
 import { edgeCached } from "../lib/edge-cache.js";
@@ -79,3 +80,5 @@ ${items}
 export function onRequestGet(ctx) {
   return edgeCached(ctx, () => handle(ctx));
 }
+
+export const onRequestHead = headFromGet(onRequestGet);

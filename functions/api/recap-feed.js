@@ -1,3 +1,4 @@
+import { headFromGet } from "../lib/head.js";
 import { siteOrigin } from "../lib/http.js";
 import { edgeCached } from "../lib/edge-cache.js";
 import { getJSON } from "../lib/data.js";
@@ -90,3 +91,5 @@ ${items.join("\n")}
     },
   });
 }
+
+export const onRequestHead = headFromGet(onRequestGet);

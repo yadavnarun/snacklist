@@ -1,3 +1,4 @@
+import { headFromGet } from "../lib/head.js";
 import { publicJson, publicR2, isValidDate, sanitizeLang } from "../lib/http.js";
 
 export async function onRequestGet({ request, env }) {
@@ -19,3 +20,5 @@ export async function onRequestGet({ request, env }) {
 
   return publicR2(object, 1800);
 }
+
+export const onRequestHead = headFromGet(onRequestGet);

@@ -1,3 +1,4 @@
+import { headFromGet } from "./lib/head.js";
 import { siteOrigin } from "./lib/http.js";
 import { getJSON } from "./lib/data.js";
 import { edgeCached } from "./lib/edge-cache.js";
@@ -38,3 +39,5 @@ ${urls.map((u) => `  <url><loc>${esc(origin + u.loc)}</loc>${u.lastmod ? `<lastm
 </urlset>`;
   return new Response(body, { headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
 }
+
+export const onRequestHead = headFromGet(onRequestGet);

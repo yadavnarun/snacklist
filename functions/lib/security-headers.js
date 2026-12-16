@@ -33,13 +33,26 @@ export const BASE_HEADERS = {
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 };
 
-/** Returns a copy of `response` with security headers applied (existing values win for CSP). */
+/**
+ * HTML CSP with a fresh nonce. Our own scripts are external and allowed by 'self'; the nonce
+ * exists for Cloudflare's injected bot-detection snippet (Bot Fight Mode / JavaScript
+ * Detections), which embeds a per-request ray id so no hash can allow it. Cloudflare reads the
+ * nonce from this response header and adds it to the scripts it injects.
+ */
+export function htmlCsp() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const nonce = btoa(String.fromCharCode(...bytes));
+  return CSP.replace("script-src ", `script-src 'nonce-${nonce}' `);
+}
+
+/** Returns a copy of `response` with security headers applied. */
 export function withSecurityHeaders(response) {
   const res = new Response(response.body, response);
   for (const [k, v] of Object.entries(BASE_HEADERS)) res.headers.set(k, v);
-  if (!res.headers.has("Content-Security-Policy")) {
-    const html = (res.headers.get("Content-Type") || "").includes("text/html");
-    res.headers.set("Content-Security-Policy", html ? CSP : CSP_NON_HTML);
-  }
+  const html = (res.headers.get("Content-Type") || "").includes("text/html");
+  // HTML always gets a new nonce (shells fetched from ASSETS arrive with _headers' static CSP);
+  // other responses keep any CSP they set themselves.
+  if (html) res.headers.set("Content-Security-Policy", htmlCsp());
+  else if (!res.headers.has("Content-Security-Policy")) res.headers.set("Content-Security-Policy", CSP_NON_HTML);
   return res;
 }

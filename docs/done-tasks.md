@@ -164,3 +164,4 @@
 - Scrape health reports failed snapshots ("degraded"); snapshots stamped with run date
 - Frontend: load races, title races, focus after navigation, calendar roving tabindex + arrow keys, Escape closes menus, filter without full re-render, palette debounce, bookmark sync ordering, WCAG contrast + touch targets, SW cache cap + timeout
 - npm audit fix (high undici via override); smoke test fails on CSP/browser log errors
+- Per-response CSP nonce on HTML so Cloudflare's injected bot-detection script isn't blocked; HEAD answered on all public GET Functions (was falling through to index.html)

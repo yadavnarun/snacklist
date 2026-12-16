@@ -106,7 +106,10 @@ All read endpoints are public, CORS-enabled and cached.
 - Strict CSP (no inline scripts, `script-src 'self'`), HSTS, nosniff, `frame-ancestors 'none'` on every
   response. Static files get them from `public/_headers`, Functions from `functions/_middleware.js`;
   a test keeps both in sync with `functions/lib/security-headers.js`.
-- `public/_routes.json` limits which paths invoke Functions; static assets are served free.
+- HTML responses get a fresh CSP nonce. It isn't used by our own scripts; Cloudflare copies it onto the
+  bot-detection snippet it injects (Bot Fight Mode), which would otherwise be blocked.
+- `public/_routes.json` sends HTML and Functions through the middleware; `/js`, `/css`, `/assets`
+  are excluded so static assets never count against the Functions quota.
 - State-changing API calls reject cross-origin `Origin` headers (CSRF), and GitHub star-list
   updates fail closed if a list can't be read completely, so other memberships are never dropped.
 - `npm audit`: the remaining moderate `css-what` advisories only affect parsing untrusted CSS

@@ -1,3 +1,4 @@
+import { headFromGet } from "../lib/head.js";
 import { renderShell } from "../lib/page.js";
 import { dayMeta } from "../lib/page-meta.js";
 import { getJSON } from "../lib/data.js";
@@ -16,3 +17,5 @@ export async function onRequestGet(ctx) {
   const days = await getJSON(ctx.env, "analytics/days.json").catch(() => null);
   return renderShell(ctx, dayMeta(date, days?.days?.[date]));
 }
+
+export const onRequestHead = headFromGet(onRequestGet);

@@ -1,3 +1,4 @@
+import { headFromGet } from "../lib/head.js";
 import { publicJson, isValidDate, sanitizeLang } from "../lib/http.js";
 import { edgeCached } from "../lib/edge-cache.js";
 
@@ -48,3 +49,5 @@ async function handle({ request, env }) {
 export function onRequestGet(ctx) {
   return edgeCached(ctx, () => handle(ctx));
 }
+
+export const onRequestHead = headFromGet(onRequestGet);
