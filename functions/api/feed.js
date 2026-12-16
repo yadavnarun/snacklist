@@ -27,7 +27,7 @@ export async function onRequestGet({ request, env }) {
   });
 }
 
-function escapeXml(s) {
+export function escapeXml(s) {
   if (s == null) return "";
   return String(s)
     .replace(/&/g, "&amp;")

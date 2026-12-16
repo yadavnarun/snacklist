@@ -50,5 +50,10 @@ JWT_SECRET=local-dev-secret-at-least-32-characters
 SITE_URL=http://localhost:8788
 ```
 
+### 8. (Optional) Cloudflare Browser Cache TTL
+Zone `narun.in` → Caching → Configuration → Browser Cache TTL is 4 hours, which overrides the
+site's `Cache-Control: no-cache` for `/js` and `/css`. Set it to **Respect Existing Headers** so
+browsers always revalidate app code after a deploy. (The site self-heals without this.)
+
 ## Completed
 *(items move here once done)*

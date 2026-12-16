@@ -82,8 +82,20 @@ export function langLabel(slug) {
   return LANG_LABELS[s] || s.split(/[-\s]/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
 }
 
+/** API/archive slug for a language: the lowercased GitHub name ("Jupyter Notebook" -> "jupyter notebook"). */
 export function langSlug(name) {
-  return String(name || "").toLowerCase().replace(/\s+/g, "-");
+  return String(name || "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+/** URL-friendly form for /lang/ pages ("jupyter notebook" -> "jupyter-notebook"). */
+export function langPath(name) {
+  return langSlug(name).replace(/ /g, "-");
+}
+
+/** Resolves a /lang/ path segment back to an archive slug from the known list. */
+export function langFromPath(segment, languages) {
+  const want = langPath(decodeURIComponent(segment || ""));
+  return (languages || []).find((l) => langPath(l) === want) || null;
 }
 
 export const SORTS = {

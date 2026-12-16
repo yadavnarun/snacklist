@@ -32,6 +32,7 @@ export const api = {
   frequency: () => getJSON("/api/analytics?type=frequency"),
   streaks: () => getJSON("/api/analytics?type=streaks"),
   days: () => getJSON("/api/analytics?type=days"),
+  names: () => getJSON("/api/analytics?type=names"),
   repo: (name) => getJSON(`/api/repo?${qs({ name })}`),
   languageTrends: () => getJSON("/api/analytics?type=language-trends"),
   health: () => getJSON("/api/health", { ttl: 60_000 }),
@@ -54,4 +55,32 @@ export async function frequencyIndex() {
 export async function latestDate() {
   const meta = await api.meta();
   return meta.availableDates?.[0] || null;
+}
+
+/**
+ * Every repo that ever trended, as objects keyed by NAME_FIELDS (scripts/analytics-core.js).
+ * Null when the archive predates the all-time index.
+ */
+let namesIndex;
+export function allTimeIndex() {
+  if (!namesIndex) {
+    namesIndex = api.names()
+      .then((d) => (d.repos || []).map((row) => Object.fromEntries((d.fields || ["name", "count", "language", "lastSeen"]).map((f, i) => [f, row[i]]))))
+      .catch(() => null);
+  }
+  return namesIndex;
+}
+
+/**
+ * name -> first date seen, plus the earliest date that lookup is reliable from.
+ * Uses the all-time index when present, else the 90-day frequency window.
+ */
+export async function firstSeenIndex() {
+  const all = await allTimeIndex();
+  if (all?.length && "firstSeen" in all[0]) {
+    return { map: new Map(all.map((r) => [r.name, r.firstSeen])), since: null };
+  }
+  const freq = await frequencyIndex();
+  const firsts = [...freq.values()].map((r) => r.firstSeen).sort();
+  return { map: new Map([...freq.values()].map((r) => [r.name, r.firstSeen])), since: firsts[0] || null };
 }

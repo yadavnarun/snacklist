@@ -81,7 +81,7 @@ describe("computeStreaks", () => {
 });
 
 describe("all-time history", async () => {
-  const { buildHistory, buildDays, shardKey } = await import("../scripts/analytics-core.js");
+  const { buildHistory, buildDays, shardKey, NAME_FIELDS } = await import("../scripts/analytics-core.js");
   const { analyticsObjects } = await import("../scripts/compute-analytics.js");
 
   const byDate = new Map([
@@ -108,13 +108,23 @@ describe("all-time history", async () => {
   });
 
   it("builds a compact name index ordered by days on trending", () => {
-    assert.deepEqual(h.names.repos[0], ["Acme/a", 2, "Rust", "2026-06-01"]);
+    assert.deepEqual(h.names.repos[0], ["Acme/a", 2, "Rust", "2026-06-01", 1, 9, "2026-01-01", 100]);
+    assert.deepEqual(h.names.fields, NAME_FIELDS);
+    assert.equal(NAME_FIELDS[3], "lastSeen"); // sitemap + search read by position
     assert.equal(h.total, 3);
+  });
+
+  it("records per-appearance points in history but not in frequency", () => {
+    const a = h.shards.get("a").repos["acme/a"];
+    assert.equal(a.points.length, 2);
+    assert.equal(a.points[0][0], "2026-01-01"); // oldest first
+    const out = buildAnalytics(byDate, { allDates: ["2026-06-01", "2026-01-02", "2026-01-01"], languages: [] });
+    assert.ok(out.frequency.repos.every((r) => !("points" in r)));
   });
 
   it("computes per-day headline stats", () => {
     const d = buildDays(byDate)["2026-01-01"];
-    assert.deepEqual(d, { count: 2, gained: 55, top: { name: "_x/y", gain: 50 }, lead: "Rust" });
+    assert.deepEqual(d, { count: 2, gained: 55, top: { name: "_x/y", gain: 50 }, lead: "Rust", langs: { Rust: 1, Go: 1 } });
   });
 
   it("writes index.json last so clients never see dates before their data", () => {

@@ -150,3 +150,9 @@
 - Archive calendar shaded by stars gained (quartile levels); calendar cells scale to width
 - Saved alerts: note on Today/Archive lists, "Trending #N" on Saved
 - Per-view RSS links (?lang=&period=)
+- Language pages /lang/<name> (leaderboard, share-of-list chart, today's list), in sitemap, ⌘K and linked from repo/recap/list menu
+- Fixed multi-word languages (Jupyter Notebook, Visual Basic .NET): sanitizeLang stripped spaces, chips used hyphens
+- Insights "All time" range from names.json + days.json per-language counts
+- Repo page: stars gained per trending day chart (per-appearance points in history shards)
+- Recap v2: shared pure lib (public/js/lib/recap.js), language shift + dropped off vs last week, /api/recap-feed RSS
+- npm run smoke: headless Chrome route/nav/console/overflow check at 390 + 1280

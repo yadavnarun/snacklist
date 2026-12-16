@@ -24,6 +24,9 @@ export function indexFromKeys(keys) {
   return { dates: [...dates].sort().reverse(), languages: [...languages].sort() };
 }
 
+/** Column order of analytics/names.json rows. */
+export const NAME_FIELDS = ["name", "count", "language", "lastSeen", "bestRank", "maxStars", "firstSeen", "latestStars"];
+
 /** Shard key for per-repo history files: first char of the owner, [a-z0-9] or "_". */
 export function shardKey(name) {
   const c = String(name || "").charAt(0).toLowerCase();
@@ -57,12 +60,14 @@ export function aggregate(byDate, dates) {
           maxStars: 0, // peak single-day star gain while trending
           bestRank: repo.rank || null,
           dates: [],
+          points: [], // [date, rank, todayStars] per appearance, oldest first
         };
         repoStats.set(repo.name, e);
       }
       e.count++;
       e.lastSeen = date;
       e.dates.push(date);
+      e.points.push([date, repo.rank || null, repo.todayStars || 0]);
       e.latestStars = repo.stars || e.latestStars;
       e.maxStars = Math.max(e.maxStars, repo.todayStars || 0);
       if (repo.rank && (!e.bestRank || repo.rank < e.bestRank)) e.bestRank = repo.rank;
@@ -92,7 +97,13 @@ export function buildDays(byDate) {
     const langs = new Map();
     for (const r of repos) if (r.language) langs.set(r.language, (langs.get(r.language) || 0) + 1);
     const lead = [...langs].sort((a, b) => b[1] - a[1])[0];
-    days[date] = { count: repos.length, gained, top: top ? { name: top.name, gain: top.todayStars || 0 } : null, lead: lead?.[0] || null };
+    days[date] = {
+      count: repos.length,
+      gained,
+      top: top ? { name: top.name, gain: top.todayStars || 0 } : null,
+      lead: lead?.[0] || null,
+      langs: Object.fromEntries(langs),
+    };
   }
   return days;
 }
@@ -112,10 +123,12 @@ export function buildHistory(byDate, { now = new Date() } = {}) {
   }
   const names = {
     computedAt,
-    // [name, daysOnTrending, language, lastSeen] - compact for search + sitemap
+    // Compact rows for search, sitemap, all-time leaderboards and language pages.
+    // Append-only: consumers read fields by position.
+    fields: NAME_FIELDS,
     repos: [...repoStats.values()]
       .sort((a, b) => b.count - a.count || b.lastSeen.localeCompare(a.lastSeen))
-      .map((e) => [e.name, e.count, e.language, e.lastSeen]),
+      .map((e) => [e.name, e.count, e.language, e.lastSeen, e.bestRank, e.maxStars, e.firstSeen, e.latestStars]),
   };
   return { shards, names, days: { computedAt, days: buildDays(byDate) }, total: repoStats.size };
 }
@@ -136,7 +149,8 @@ export function buildAnalytics(dailyAllByDate, { allDates, languages, now = new 
     window: `${WINDOW_DAYS}d`,
     repos: [...repoStats.values()]
       .sort((a, b) => b.count - a.count || b.lastSeen.localeCompare(a.lastSeen) || b.maxStars - a.maxStars)
-      .slice(0, FREQUENCY_LIMIT),
+      .slice(0, FREQUENCY_LIMIT)
+      .map(({ points, ...rest }) => rest), // per-day points live in the all-time shards only
   };
 
   const trends = {};

@@ -8,7 +8,7 @@
 // Legacy hash URLs (#/analytics, #/bookmarks, #/repo?name=a/b, ...) are rewritten on load.
 
 const LEGACY = { analytics: "insights", bookmarks: "saved", trending: "" };
-export const PAGES = new Set(["today", "archive", "recap", "insights", "saved", "repo"]);
+export const PAGES = new Set(["today", "archive", "recap", "insights", "saved", "repo", "lang"]);
 
 /** Parses a path + query string into { page, rest, params }. */
 export function parsePath(pathname = location.pathname, search = location.search) {

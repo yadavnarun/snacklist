@@ -121,3 +121,34 @@ export function meter(value, max, label) {
   const pct = max ? Math.max(2, (value / max) * 100) : 0;
   return html`<span class="meter" title="${label ?? formatNum(value)}"><i style="width:${pct.toFixed(1)}%"></i></span>`;
 }
+
+/**
+ * Stars gained on each day a repo trended, on a continuous time axis from first appearance
+ * to `end`. Days off the list are gaps, so streaks and comebacks read at a glance.
+ * @param {[string, number|null, number][]} points  [date, rank, starsGained], any order
+ */
+export function gainBars(points, { end, height = 120, valueLabel = (v) => `+${formatNum(v)} stars`, what = "Stars gained" } = {}) {
+  if (!points?.length) return "";
+  const sorted = [...points].sort((a, b) => a[0].localeCompare(b[0]));
+  const start = sorted[0][0];
+  const days = Math.max(1, Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000) + 1);
+  const max = Math.max(1, ...sorted.map((p) => p[2] || 0));
+  const W = 720;
+  const slot = W / days;
+  const bw = Math.max(1, Math.min(slot * 0.8, 14));
+  const plotH = height - 4;
+  let bars = "";
+  for (const [date, rank, gain] of sorted) {
+    const i = Math.round((Date.parse(date) - Date.parse(start)) / 86_400_000);
+    const h = Math.max(2, ((gain || 0) / max) * plotH);
+    const label = `${formatDay(date)} · ${valueLabel(gain || 0)}${rank ? ` · #${rank}` : ""}`;
+    bars += `<rect x="${(i * slot + (slot - bw) / 2).toFixed(2)}" y="${(height - h).toFixed(2)}" width="${bw.toFixed(2)}" height="${h.toFixed(2)}" rx="${Math.min(2, bw / 2).toFixed(2)}"${rank === 1 ? ' class="top"' : ""}><title>${escapeHtml(label)}</title></rect>`;
+  }
+  return html`<figure class="gainbars">
+    <div class="gainbars-plot">
+      <span class="gainbars-max">${valueLabel(max)}</span>
+      ${raw(`<svg viewBox="0 0 ${W} ${height}" preserveAspectRatio="none" role="img" aria-label="${escapeHtml(`${what} on each of ${sorted.length} days, peak ${valueLabel(max)}`)}">${bars}</svg>`)}
+    </div>
+    <figcaption><span>${formatDay(start, { month: "short", day: "numeric", year: "numeric" })}</span><span>${formatDay(end, { month: "short", day: "numeric", year: "numeric" })}</span></figcaption>
+  </figure>`;
+}

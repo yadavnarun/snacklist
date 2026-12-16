@@ -137,3 +137,27 @@ describe("weeks", async () => {
     assert.equal(lv(80), 4);
   });
 });
+
+describe("language slugs", async () => {
+  const { langSlug, langPath, langFromPath } = await import("../public/js/lib/format.js");
+  const { sanitizeLang } = await import("../functions/lib/http.js");
+  const langs = ["c#", "c++", "jupyter notebook", "objective-c", "visual basic .net"];
+
+  it("matches the archive's key format (lowercase, spaces kept)", () => {
+    assert.equal(langSlug("Jupyter Notebook"), "jupyter notebook");
+    assert.equal(sanitizeLang("Jupyter Notebook"), "jupyter notebook");
+    assert.equal(sanitizeLang("visual basic .net"), "visual basic .net");
+    assert.equal(sanitizeLang("c#"), "c#");
+    assert.equal(sanitizeLang("../etc/passwd"), "..etcpasswd");
+    assert.equal(sanitizeLang(""), "all");
+  });
+
+  it("round-trips pretty /lang/ paths", () => {
+    assert.equal(langPath("Jupyter Notebook"), "jupyter-notebook");
+    assert.equal(langFromPath("jupyter-notebook", langs), "jupyter notebook");
+    assert.equal(langFromPath("objective-c", langs), "objective-c");
+    assert.equal(langFromPath(encodeURIComponent("c#"), langs), "c#");
+    assert.equal(langFromPath("visual-basic-.net", langs), "visual basic .net");
+    assert.equal(langFromPath("cobol", langs), null);
+  });
+});

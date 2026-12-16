@@ -118,6 +118,7 @@ kbd {
 .muted { color: var(--muted); }
 .warn { color: var(--warn); }
 .up { color: var(--up); font-variant-numeric: tabular-nums; }
+.down { color: var(--muted); font-variant-numeric: tabular-nums; }
 .noscript { padding: 40px var(--gutter); text-align: center; }
 
 /* ---------- header ---------- */
@@ -388,7 +389,7 @@ kbd {
 .date-pick { position: relative; overflow: hidden; }
 .date-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
 .date-pick input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
-.cal-wrap { overflow-x: auto; padding-bottom: 4px; margin: 0 calc(-1 * var(--gutter)); padding-inline: var(--gutter); scrollbar-width: thin; direction: rtl; container-type: inline-size; }
+.cal-wrap { overflow-x: auto; padding-bottom: 4px; margin: 0 calc(-1 * var(--gutter)); padding-inline: var(--gutter); scrollbar-width: thin; direction: rtl; text-align: left; container-type: inline-size; }
 /* Cells grow to fill short ranges (capped), and scroll horizontally once the range is long. */
 .cal { direction: ltr; display: inline-grid; gap: 4px; --cell: clamp(13px, calc((100cqw - (var(--weeks) - 1) * 3px) / var(--weeks)), 20px); }
 .cal-months { display: grid; grid-template-columns: repeat(var(--weeks), var(--cell)); column-gap: 3px; font-size: 11px; color: var(--muted); height: 14px; }
@@ -599,3 +600,24 @@ dialog::backdrop { background: oklch(15% 0.02 40 / 0.45); -webkit-backdrop-filte
   background: var(--surface-2); border: 1px solid var(--line); color: var(--text-2);
   font: 500 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; user-select: all;
 }
+
+/* ---------- repo: stars-per-day chart ---------- */
+.gainbars { margin: 0; }
+.gainbars-plot { position: relative; border-bottom: 1px solid var(--line); }
+.gainbars svg { display: block; width: 100%; height: 120px; }
+.gainbars rect { fill: color-mix(in oklch, var(--accent) 55%, var(--surface-2)); }
+.gainbars rect.top { fill: var(--accent); }
+.gainbars rect:hover { fill: var(--accent-ink); }
+.gainbars-max { position: absolute; top: -2px; left: 0; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.gainbars figcaption { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11px; color: var(--muted); }
+.legend-inline { display: inline-flex; align-items: center; gap: 6px; }
+.legend-inline i { width: 8px; height: 8px; border-radius: 2px; background: var(--accent); display: inline-block; }
+
+/* ---------- language page ---------- */
+.lang-h1 { display: flex; align-items: center; gap: 14px; }
+.lang-h1 .lang-dot { width: 0.5em; height: 0.5em; }
+.section { display: grid; gap: 10px; }
+.section > .panel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.section > .panel-head a { color: var(--text-2); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.lang-link { color: inherit; border-radius: 6px; }
+.lang-link:hover .lang { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }

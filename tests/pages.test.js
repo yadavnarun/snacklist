@@ -141,3 +141,41 @@ describe("feed", () => {
     assert.ok(xml.includes("-weekly-rust</guid>"));
   });
 });
+
+describe("language pages", async () => {
+  const { langMeta } = await import("../functions/lib/page-meta.js");
+  const { onRequestGet: langPage } = await import("../functions/lang/[[path]].js");
+
+  it("describes a language with its leader", () => {
+    const m = langMeta("Rust", { repos: 40, leader: "acme/rocket", leaderDays: 12 });
+    assert.match(m.title, /^Rust on GitHub Trending/);
+    assert.match(m.description, /40 Rust repos/);
+    assert.match(m.description, /acme\/rocket leads with 12 days/);
+    assert.match(langMeta(null).title, /^Languages/);
+  });
+
+  it("resolves pretty paths and renders meta into the shell", async () => {
+    let served;
+    const env = makeEnv({
+      "index.json": { languages: ["jupyter notebook", "rust"] },
+      "analytics/names.json": { fields: ["name", "count", "language"], repos: [["nb/one", 5, "Jupyter Notebook"], ["r/x", 3, "Rust"]] },
+    });
+    env.ASSETS = { fetch: async () => new Response("<html><head><title>x</title></head><body></body></html>", { headers: { "Content-Type": "text/html" } }) };
+    globalThis.HTMLRewriter ??= class {
+      on(sel, h) { (this.h ||= []).push([sel, h]); return this; }
+      transform(res) { served = this.h; return res; }
+    };
+    const res = await langPage({ request: new Request("https://s.example/lang/jupyter-notebook"), env, params: { path: ["jupyter-notebook"] } });
+    assert.equal(res.status, 200);
+    let title;
+    served.find(([sel]) => sel === "title")[1].element({ setInnerContent: (v) => (title = v) });
+    assert.equal(title, "Jupyter Notebook on GitHub Trending · Snacklist");
+  });
+
+  it("lists language pages in the sitemap", async () => {
+    const env = makeEnv({ "index.json": { availableDates: ["2026-12-02"], languages: ["c#", "jupyter notebook"] } });
+    const xml = await (await sitemap({ request: { url: "https://s.example/sitemap.xml" }, env })).text();
+    assert.ok(xml.includes("<loc>https://s.example/lang/c%23</loc>"));
+    assert.ok(xml.includes("<loc>https://s.example/lang/jupyter-notebook</loc>"));
+  });
+});

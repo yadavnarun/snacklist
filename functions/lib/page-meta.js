@@ -50,6 +50,19 @@ export function recapMeta(week) {
   };
 }
 
+/**
+ * @param {string|null} name  display name ("Jupyter Notebook"), null if unknown
+ * @param {{ repos: number, leader?: string|null, leaderDays?: number }} [stats]
+ */
+export function langMeta(name, stats) {
+  if (!name) return { title: `Languages on GitHub Trending · ${SITE}`, description: "Every language that has made GitHub Trending, with all-time leaderboards and share of the list." };
+  const leader = stats?.leader ? ` ${stats.leader} leads with ${stats.leaderDays} ${stats.leaderDays === 1 ? "day" : "days"} on the list.` : "";
+  return {
+    title: `${name} on GitHub Trending · ${SITE}`,
+    description: clip(`${stats?.repos ? `${stats.repos} ${name} repos have made GitHub Trending.` : `${name} on GitHub Trending.`}${leader} All-time leaderboard, share of the daily list, and today's ${name} repos.`, 200),
+  };
+}
+
 export const STATIC_META = {
   insights: { title: `Insights: what keeps trending · ${SITE}`, description: "Hall of fame, live streaks, breakouts and language share across GitHub Trending." },
   saved: { title: `Saved · ${SITE}`, description: DEFAULT_META.description, noindex: true },

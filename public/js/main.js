@@ -1,17 +1,18 @@
 import { html, mount, on, $, $$, toast } from "./lib/dom.js";
 import { api, frequencyIndex } from "./lib/api.js";
-import { formatNum } from "./lib/format.js";
+import { formatNum, langLabel, langPath } from "./lib/format.js";
 import { bookmarks, state, subscribe, loadUser, signOut, toggleBookmark, currentTheme, setTheme } from "./lib/store.js";
 import { parsePath, startRouter, navigate, interceptLinks } from "./router.js";
 import { icon } from "./ui/icons.js";
 import { renderSnapshot } from "./views/snapshot.js";
 import { renderInsights } from "./views/insights.js";
 import { renderRecap } from "./views/recap.js";
+import { renderLang } from "./views/lang.js";
 import { renderRepo } from "./views/repo.js";
 import { renderSaved } from "./views/saved.js";
 import { emptyState } from "./ui/repo-list.js";
 
-const TITLES = { today: "Trending today", archive: "Archive", recap: "Weekly recap", insights: "Insights", saved: "Saved" };
+const TITLES = { today: "Trending today", archive: "Archive", recap: "Weekly recap", lang: "Languages", insights: "Insights", saved: "Saved" };
 const app = $("#app");
 
 // ---- routing -----------------------------------------------------------------
@@ -40,6 +41,7 @@ async function route({ pop = false } = {}) {
     if (r.page === "today") await renderSnapshot(root, { mode: "today", params: r.params });
     else if (r.page === "archive") await renderSnapshot(root, { mode: "archive", date: r.rest[0], params: r.params });
     else if (r.page === "recap") await renderRecap(root, r);
+    else if (r.page === "lang") await renderLang(root, r);
     else if (r.page === "insights") await renderInsights(root, r);
     else if (r.page === "saved") await renderSaved(root);
     else if (r.page === "repo") await renderRepo(root, r);
@@ -120,6 +122,7 @@ const COMMANDS = [
   { label: "This week", hint: "", href: "/?period=weekly", icon: "trend" },
   { label: "Archive", hint: "g a", href: "/archive", icon: "archive" },
   { label: "Weekly recap", hint: "g r", href: "/recap", icon: "sparkle" },
+  { label: "Languages", hint: "", href: "/lang", icon: "chart" },
   { label: "Insights", hint: "g i", href: "/insights", icon: "chart" },
   { label: "Saved", hint: "g s", href: "/saved", icon: "bookmark" },
   { label: "Toggle theme", hint: "t", run: () => toggleTheme(), icon: "moon" },
@@ -142,6 +145,12 @@ async function updatePalette(q) {
   const seq = ++searchSeq;
   const query = q.trim().toLowerCase();
   const cmds = COMMANDS.filter((c) => !query || c.label.toLowerCase().includes(query)).map((c) => ({ ...c, kind: "cmd" }));
+  // Language pages: "rust" -> Rust on GitHub Trending.
+  if (query.length >= 1) {
+    const langs = ((await api.meta().catch(() => null))?.languages || []).filter((l) => l.startsWith(query) || (query.length >= 3 && l.includes(query)));
+    if (seq !== searchSeq) return;
+    cmds.unshift(...langs.slice(0, 3).map((l) => ({ kind: "cmd", label: `${langLabel(l)} language page`, href: `/lang/${langPath(l)}`, icon: "chart", hint: "" })));
+  }
   let repos = [];
   if (query.length >= 2) {
     const local = [...(await frequencyIndex()).values()].filter((r) => r.name.toLowerCase().includes(query)).slice(0, 8);

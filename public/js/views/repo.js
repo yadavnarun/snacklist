@@ -1,8 +1,8 @@
 import { html, mount, on, toast, copyText } from "../lib/dom.js";
 import { api, frequencyIndex } from "../lib/api.js";
-import { formatNum, formatFull, formatDay, daysBetween, plural } from "../lib/format.js";
+import { formatNum, formatFull, formatDay, daysBetween, plural, langPath } from "../lib/format.js";
 import { langDot, saveButton, emptyState } from "../ui/repo-list.js";
-import { dotStrip, calendar } from "../ui/charts.js";
+import { dotStrip, calendar, gainBars } from "../ui/charts.js";
 import { icon } from "../ui/icons.js";
 
 const MIN_CAL_DAYS = 126;
@@ -44,7 +44,7 @@ export async function renderRepo(el, { rest }) {
     <div class="repo-actions">
       <a class="btn btn-primary" href="https://github.com/${canonical}" target="_blank" rel="noopener">${icon("github")}Open on GitHub${icon("ext", { size: 13 })}</a>
       ${saveButton(canonical, { label: true })}
-      ${r?.language ? langDot(r.language, r.languageColor) : ""}
+      ${r?.language ? html`<a class="lang-link" href="/lang/${langPath(r.language)}" title="${r.language} on GitHub Trending">${langDot(r.language, r.languageColor)}</a>` : ""}
     </div>
   </header>`;
 
@@ -86,6 +86,12 @@ export async function renderRepo(el, { rest }) {
         ? html`<div class="cal-wrap">${calendar({ available: new Set(dates), end: calEnd, days: calDays, label: `Days ${canonical} was trending` })}</div>`
         : latest ? html`<div class="strip-lg">${dotStrip(dates, { end: latest, days: 90, height: 40 })}</div>` : ""}
     </section>
+
+    ${r.points?.length > 1 ? html`<section class="panel">
+      <header class="panel-head"><h2>${icon("trend")}Stars gained per trending day</h2>
+        <p>Each bar is one day on the list · <span class="legend-inline"><i></i>ranked #1</span> · hover for rank</p></header>
+      ${gainBars(r.points, { end: calEnd })}
+    </section>` : ""}
 
     <div class="grid">
       <section class="panel">

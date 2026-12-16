@@ -1,20 +1,24 @@
 import { html, mount, on } from "../lib/dom.js";
-import { api } from "../lib/api.js";
-import { formatNum, formatFull, formatDay, addDays, daysBetween, plural } from "../lib/format.js";
+import { api, allTimeIndex } from "../lib/api.js";
+import { formatNum, formatFull, formatDay, addDays, daysBetween, plural, langSlug } from "../lib/format.js";
 import { repoName, langDot, saveButton, emptyState, errorState } from "../ui/repo-list.js";
 import { dotStrip, langShareChart, meter } from "../ui/charts.js";
 import { icon } from "../ui/icons.js";
 import { setQueryParams } from "../router.js";
 
-const RANGES = { 7: "7 days", 30: "30 days", 90: "90 days" };
+const RANGES = { 7: "7 days", 30: "30 days", 90: "90 days", all: "All time" };
 
 export async function renderInsights(el, { params }) {
   mount(el, html`<div class="page"><header class="page-head"><p class="eyebrow">Insights</p><h1>What keeps trending</h1></header><div class="grid-skel"><i class="sk sk-card"></i><i class="sk sk-card"></i></div></div>`);
 
   let data;
   try {
-    const [meta, frequency, streaks, langTrends] = await Promise.all([api.meta(), api.frequency(), api.streaks(), api.languageTrends()]);
-    data = { meta, frequency, streaks, langTrends };
+    const [meta, frequency, streaks, langTrends, allTime, days] = await Promise.all([
+      api.meta(), api.frequency(), api.streaks(), api.languageTrends(),
+      allTimeIndex(),
+      api.days().then((d) => d.days || null).catch(() => null),
+    ]);
+    data = { meta, frequency, streaks, langTrends, allTime, days };
   } catch (err) {
     if (err.status === 404) return mount(el, emptyState({ title: "No insights yet", body: "Insights appear after the first few scrapes have been archived." }));
     mount(el, errorState(err.message));
@@ -22,21 +26,23 @@ export async function renderInsights(el, { params }) {
     return;
   }
 
-  let range = Number(params.get("range")) || 30;
-  if (!RANGES[range]) range = 30;
+  const parseRange = (v) => (v === "all" ? (data.allTime?.length ? "all" : 90) : RANGES[Number(v)] ? Number(v) : 30);
+  let range = parseRange(params.get("range"));
 
   const draw = () => mount(el, view(data, range));
   draw();
   on(el, "click", "[data-range]", (e, b) => {
-    range = Number(b.dataset.range);
+    range = parseRange(b.dataset.range);
     setQueryParams({ range: range === 30 ? null : range });
     draw();
   });
 }
 
-function view({ meta, frequency, streaks, langTrends }, range) {
+function view(data, range) {
+  const { meta, frequency, streaks, langTrends } = data;
   const latest = meta.availableDates?.[0];
   if (!latest) return emptyState({ title: "No data yet" });
+  if (range === "all") return allTimeView(data);
   const since = addDays(latest, -(range - 1));
   const windowDates = (meta.availableDates || []).filter((d) => d >= since).sort();
 
@@ -70,7 +76,7 @@ function view({ meta, frequency, streaks, langTrends }, range) {
       <p class="eyebrow">Insights<span class="dot-sep"></span>${formatDay(windowDates[0])} – ${formatDay(latest)}</p>
       <h1>What keeps trending</h1>
       <div class="seg" role="radiogroup" aria-label="Range">
-        ${Object.entries(RANGES).map(([k, v]) => html`<button type="button" role="radio" data-range="${k}" aria-checked="${Number(k) === range}">${v}</button>`)}
+        ${rangeButtons(data, range)}
       </div>
     </header>
 
@@ -124,6 +130,76 @@ function view({ meta, frequency, streaks, langTrends }, range) {
       ${longest.length ? html`<section class="panel">
         <header class="panel-head"><h2>Longest runs</h2><p>Consecutive days on Trending</p></header>
         <ol class="mini">${longest.map((s) => html`<li>${repoName(s.name, `/repo/${s.name}`)}<span class="mini-val">${s.longestStreak}d</span><span class="mini-sub">${formatDay(s.from, { month: "short", day: "numeric" })}–${formatDay(s.to, { month: "short", day: "numeric" })}</span></li>`)}</ol>
+      </section>` : ""}
+    </div>
+  </div>`;
+}
+
+function rangeButtons(data, range) {
+  return Object.entries(RANGES)
+    .filter(([k]) => k !== "all" || data.allTime?.length)
+    .map(([k, v]) => html`<button type="button" role="radio" data-range="${k}" aria-checked="${String(k) === String(range)}">${v}</button>`);
+}
+
+/** Leaderboards over every archived day, from the all-time name index and per-day stats. */
+function allTimeView(data) {
+  const { meta, streaks, allTime, days, langTrends } = data;
+  const dates = [...(meta.availableDates || [])].sort();
+  const hall = [...allTime].sort((a, b) => b.count - a.count || (b.maxStars || 0) - (a.maxStars || 0)).slice(0, 15);
+  const breakouts = [...allTime].sort((a, b) => (b.maxStars || 0) - (a.maxStars || 0)).slice(0, 8);
+  const numberOnes = allTime.filter((r) => r.bestRank === 1).length;
+  const longest = (streaks.allTime || []).slice(0, 8);
+  const hallMax = hall[0]?.count || 1;
+  const breakMax = breakouts[0]?.maxStars || 1;
+
+  // Language share across every day, from days.json per-language counts.
+  const trends = {};
+  for (const [date, d] of Object.entries(days || {})) {
+    for (const [lang, count] of Object.entries(d.langs || {})) (trends[lang] ||= []).push({ date, count });
+  }
+  const langTotals = Object.entries(trends).map(([lang, pts]) => [lang, pts.reduce((s, p) => s + p.count, 0)]).sort((a, b) => b[1] - a[1]);
+
+  return html`<div class="page">
+    <header class="page-head">
+      <p class="eyebrow">Insights<span class="dot-sep"></span>${formatDay(dates[0])} – ${formatDay(dates[dates.length - 1])}</p>
+      <h1>What keeps trending</h1>
+      <div class="seg" role="radiogroup" aria-label="Range">${rangeButtons(data, "all")}</div>
+    </header>
+
+    <dl class="kpis">
+      <div><dt>Snapshots</dt><dd>${formatFull(dates.length)}</dd></div>
+      <div><dt>Repos ever trending</dt><dd>${formatFull(allTime.length)}</dd></div>
+      <div><dt>Reached #1</dt><dd>${formatFull(numberOnes)}</dd></div>
+      <div><dt>Longest run ever</dt><dd>${longest[0] ? plural(longest[0].longestStreak, "day") : "—"}</dd></div>
+    </dl>
+
+    <div class="grid">
+      <section class="panel panel-wide">
+        <header class="panel-head"><h2>${icon("trend")}All-time hall of fame</h2><p>Most days on the daily list since ${formatDay(dates[0])}</p></header>
+        <ol class="ranked">${hall.map((r, i) => html`<li>
+          <span class="ranked-n">${i + 1}</span>
+          <div class="ranked-main">
+            <div class="ranked-title">${repoName(r.name, `/repo/${r.name}`)}${r.language ? langDot(r.language, langTrends.colors?.[r.language]) : ""}</div>
+            ${meter(r.count, hallMax)}
+          </div>
+          <span class="ranked-val"><strong>${r.count}</strong> days</span>
+          ${saveButton(r.name)}
+        </li>`)}</ol>
+      </section>
+
+      <section class="panel">
+        <header class="panel-head"><h2>${icon("sparkle")}Biggest days ever</h2><p>Largest single-day star gains</p></header>
+        <ol class="mini">${breakouts.map((r) => html`<li>${repoName(r.name, `/repo/${r.name}`)}<span class="mini-val up">+${formatNum(r.maxStars)}</span>${meter(r.maxStars, breakMax)}</li>`)}</ol>
+      </section>
+
+      <section class="panel">
+        <header class="panel-head"><h2>${icon("flame")}Longest runs</h2><p>Consecutive days on Trending</p></header>
+        ${longest.length ? html`<ol class="mini">${longest.map((s) => html`<li>${repoName(s.name, `/repo/${s.name}`)}<span class="mini-val">${s.longestStreak}d</span><span class="mini-sub">${formatDay(s.from, { month: "short", day: "numeric" })}–${formatDay(s.to, { month: "short", day: "numeric", year: "numeric" })}</span></li>`)}</ol>` : emptyMini()}
+      </section>
+
+      ${langTotals.length ? html`<section class="panel panel-wide">
+        <header class="panel-head"><h2>${icon("chart")}Language share, all time</h2><p>Share of the daily list by language · <a href="/lang/${langSlug(langTotals[0][0])}">explore a language</a></p></header>
+        ${langShareChart(trends, langTrends.colors, { dates: Object.keys(days).sort() })}
       </section>` : ""}
     </div>
   </div>`;

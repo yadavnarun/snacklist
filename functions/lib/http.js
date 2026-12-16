@@ -14,8 +14,9 @@ export function isValidRepoName(name) {
   return typeof name === "string" && name.length <= 140 && REPO_NAME_RE.test(name);
 }
 
+/** Language slugs are lowercased GitHub language names, spaces included ("jupyter notebook"). */
 export function sanitizeLang(lang) {
-  return String(lang || "all").toLowerCase().replace(/[^a-z0-9\-+#.]/g, "") || "all";
+  return String(lang || "all").toLowerCase().replace(/[^a-z0-9\-+#. ]/g, "").replace(/\s+/g, " ").trim().slice(0, 40) || "all";
 }
 
 /** JSON response for public, cacheable, read-only endpoints. */

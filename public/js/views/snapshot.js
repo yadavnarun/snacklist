@@ -4,7 +4,7 @@ import { html, mount, on, $, toast, download, copyText } from "../lib/dom.js";
 import { api, frequencyIndex } from "../lib/api.js";
 import {
   formatNum, formatDay, formatDayLong, relativeDay, timeAgo, langLabel, sortRepos, filterRepos,
-  summarize, SORTS, toCSV, plural, daysBetween, levels,
+  summarize, SORTS, toCSV, plural, daysBetween, levels, langPath,
 } from "../lib/format.js";
 import { prefs, bookmarks } from "../lib/store.js";
 import { repoList, skeletonRows, emptyState, errorState } from "../ui/repo-list.js";
@@ -157,6 +157,7 @@ export async function renderSnapshot(el, { mode, date: requestedDate, params }) 
           <button type="button" role="menuitem" data-act="copy">${icon("link")}Copy link to this view</button>
           <button type="button" role="menuitem" data-act="csv">${icon("download")}Download CSV</button>
           <button type="button" role="menuitem" data-act="json">${icon("download")}Download JSON</button>
+          ${s.lang !== "all" ? html`<a role="menuitem" href="/lang/${langPath(s.lang)}">${icon("chart")}${langLabel(s.lang)} language page</a>` : ""}
           <a role="menuitem" href="/api/feed?${new URLSearchParams({ period: s.period, ...(s.lang !== "all" ? { lang: s.lang } : {}) }).toString()}" target="_blank" rel="noopener">${icon("rss")}RSS feed${s.lang !== "all" ? ` (${langLabel(s.lang)})` : ""}</a>
         </div>
       </details>

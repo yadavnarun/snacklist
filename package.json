@@ -9,6 +9,7 @@
     "deploy": "wrangler pages deploy public/ --project-name=github-trending-archive",
     "test": "node --test tests/*.test.js",
     "seed": "node scripts/seed-local.js",
+    "smoke": "node scripts/smoke.mjs",
     "dev:migrate": "wrangler d1 migrations apply snacklist-db --local"
   },
   "dependencies": {
