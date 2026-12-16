@@ -54,6 +54,14 @@ export async function frequencyIndex() {
   return freqIndex;
 }
 
+/**
+ * Language name -> GitHub colour. Analytics rows (frequency, history) don't carry the colour
+ * that snapshot rows do; this map, built by the scraper from GitHub's own dots, fills the gap.
+ */
+export function languageColors() {
+  return api.languageTrends().then((t) => t.colors || {}).catch(() => ({}));
+}
+
 /** Latest date that actually has a snapshot (today's scrape may not have run yet). */
 export async function latestDate() {
   const meta = await api.meta();

@@ -165,3 +165,6 @@
 - Frontend: load races, title races, focus after navigation, calendar roving tabindex + arrow keys, Escape closes menus, filter without full re-render, palette debounce, bookmark sync ordering, WCAG contrast + touch targets, SW cache cap + timeout
 - npm audit fix (high undici via override); smoke test fails on CSP/browser log errors
 - Per-response CSP nonce on HTML so Cloudflare's injected bot-detection script isn't blocked; HEAD answered on all public GET Functions (was falling through to index.html)
+- README redesign: live-data hero banner (docs/media/banner.html), light/dark screenshot tour, live shields badges, Mermaid architecture, collapsible reference sections
+- npm run screenshots: regenerates README media from any BASE; smoke + screenshots share scripts/lib/chrome.mjs
+- Language dots on Insights hall of fame, repo page and Saved use the language-trends colour map (were grey)

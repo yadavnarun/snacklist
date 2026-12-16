@@ -10,7 +10,8 @@
     "test": "node --test tests/*.test.js",
     "seed": "node scripts/seed-local.js",
     "smoke": "node scripts/smoke.mjs",
-    "dev:migrate": "wrangler d1 migrations apply snacklist-db --local"
+    "dev:migrate": "wrangler d1 migrations apply snacklist-db --local",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1037.0",

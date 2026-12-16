@@ -1,5 +1,5 @@
 import { html, mount, on, download, toast } from "../lib/dom.js";
-import { api, frequencyIndex, latestDate } from "../lib/api.js";
+import { api, frequencyIndex, latestDate, languageColors } from "../lib/api.js";
 import { formatNum, formatDay } from "../lib/format.js";
 import { bookmarks, state, subscribe, importBookmarks } from "../lib/store.js";
 import { repoName, langDot, saveButton, emptyState } from "../ui/repo-list.js";
@@ -8,12 +8,13 @@ import { icon } from "../ui/icons.js";
 export async function renderSaved(el) {
   mount(el, html`<div class="page"><header class="page-head"><p class="eyebrow">Saved</p><h1>Your snacklist</h1></header><i class="sk sk-card"></i></div>`);
   // Today's daily list, so saved repos that are trending right now float to the top.
-  const [freq, today] = await Promise.all([
+  const [freq, today, colors] = await Promise.all([
     frequencyIndex(),
     latestDate()
       .then((date) => (date ? api.snapshot({ date }) : null))
       .then((snap) => new Map((snap?.repos || []).map((r) => [r.name, r.rank])))
       .catch(() => new Map()),
+    languageColors(),
   ]);
 
   const draw = () => {
@@ -77,7 +78,7 @@ export async function renderSaved(el) {
           ${h?.description ? html`<p class="row-desc">${h.description}</p>` : ""}
           <div class="row-meta">
             ${rank ? html`<span class="trend-badge" title="On the latest daily Trending list">${icon("trend", { size: 12 })}Trending #${rank}</span>` : ""}
-            ${h ? langDot(h.language, h.languageColor) : ""}
+            ${h ? langDot(h.language, h.languageColor || colors[h.language]) : ""}
             ${h ? html`<span>${icon("star", { size: 13 })}${formatNum(h.latestStars)}</span><span>Last trending ${formatDay(h.lastSeen, { month: "short", day: "numeric" })}</span><span>${h.count}× in 90d</span>` : html`<span class="muted">Not on Trending in the last 90 days</span>`}
           </div>
         </div>

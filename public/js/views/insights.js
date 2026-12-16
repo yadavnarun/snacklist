@@ -93,7 +93,7 @@ function view(data, range) {
         ${hall.length ? html`<ol class="ranked">${hall.map((r, i) => html`<li>
           <span class="ranked-n">${i + 1}</span>
           <div class="ranked-main">
-            <div class="ranked-title">${repoName(r.name, `/repo/${r.name}`)}${langDot(r.language, r.languageColor)}</div>
+            <div class="ranked-title">${repoName(r.name, `/repo/${r.name}`)}${langDot(r.language, r.languageColor || langTrends.colors?.[r.language])}</div>
             ${dotStrip(r.dates || [], { end: latest, days: range })}
           </div>
           <span class="ranked-val"><strong>${r.inRange}</strong> days</span>

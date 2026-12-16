@@ -13,3 +13,4 @@ Read ONLY this file before each iteration. Check done-tasks.md only if unsure wh
 - Bookmark names are case-sensitive (GitHub renames/case changes create duplicates)
 - Re-scraping a date can leave stale per-language files from the earlier run
 - css-what moderate advisories (via cheerio) - bump when cheerio moves to css-what 8
+- After the next scheduled scrape writes days.json/names.json/history shards: `BASE=https://snacklist.narun.in npm run screenshots` (shaded archive calendar, all-time insights, best rank on repo page) and commit docs/media
