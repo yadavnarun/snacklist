@@ -2,7 +2,10 @@ name: Scrape GitHub Trending
 
 on:
   schedule:
-    - cron: "0 12,22 * * *"
+    # GitHub runs schedules best-effort: often hours late, sometimes dropped (Dec 9 2026 got no
+    # run at all). Snapshots are keyed by the UTC day a run executes, so run every 3h, off the top
+    # of the hour, to guarantee every day gets one. Later runs overwrite the day with fresher data.
+    - cron: "17 */3 * * *"
   workflow_dispatch:
 
 permissions:
