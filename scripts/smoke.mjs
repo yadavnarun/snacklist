@@ -16,7 +16,8 @@ const WIDTHS = [390, 1280];
 const getJSON = (path) => fetch(BASE + path).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const meta = await getJSON("/api/meta");
 if (!meta?.availableDates?.length) {
-  console.error(`No data at ${BASE}/api/meta. Start the dev server and run the seeder first.`);
+  const res = await fetch(`${BASE}/api/meta`).catch((e) => ({ status: e.message, headers: new Headers() }));
+  console.error(`No data at ${BASE}/api/meta (HTTP ${res.status}${res.headers.get("cf-mitigated") ? `, cf-mitigated: ${res.headers.get("cf-mitigated")}` : ""}). Locally: start the dev server and run the seeder first.`);
   process.exit(2);
 }
 const today = await getJSON(`/api/trending?date=${meta.availableDates[0]}`);
