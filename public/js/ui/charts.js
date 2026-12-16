@@ -36,7 +36,12 @@ export function calendar({ available, selected, end, days = 126 }) {
     const first = w.find(Boolean);
     if (first && (i === 0 || first.slice(8) <= "07")) {
       const label = formatDay(first, { month: "short" });
-      if (!months.length || months[months.length - 1].label !== label) months.push({ i, label });
+      const prev = months[months.length - 1];
+      if (!prev || prev.label !== label) {
+        // A partial first month can sit right next to the next label; drop it rather than overlap.
+        if (prev && i - prev.i < 3) months.pop();
+        months.push({ i, label });
+      }
     }
   });
   return html`<div class="cal" style="--weeks:${weeks.length}">
