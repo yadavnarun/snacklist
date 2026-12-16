@@ -19,7 +19,7 @@
     --glow: oklch(55% 0.16 38 / 0.28);
   }
   * { box-sizing: border-box; margin: 0; }
-  html, body { width: 1280px; height: 400px; overflow: hidden; }
+  html, body { width: 1280px; height: var(--h, 400px); overflow: hidden; }
   body {
     background:
       radial-gradient(620px 360px at 88% -10%, var(--glow), transparent 70%),

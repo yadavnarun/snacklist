@@ -84,6 +84,15 @@ try {
       writeFileSync(new URL(`banner-${theme}.webp`, OUT), Buffer.from(result.data, "base64"));
       console.log(`✓ banner-${theme}  ${Object.keys(data.days).length} archived days`);
     }
+    // GitHub's repo social preview: PNG/JPG only, 1280×640 recommended. Same banner, taller canvas.
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 640, deviceScaleFactor: 1, mobile: false });
+    await page.send("Page.navigate", { url: new URL("banner.html", OUT).href });
+    await page.evaluate(`new Promise((ok) => (function wait() { document.readyState === "complete" && typeof render === "function" ? ok() : setTimeout(wait, 50); })())`);
+    await page.evaluate(`document.documentElement.style.setProperty("--h", "640px"); render(${JSON.stringify({ ...data, theme: "dark" })})`);
+    await sleep(300);
+    const { result } = await page.send("Page.captureScreenshot", { format: "png" });
+    writeFileSync(new URL("social-preview.png", OUT), Buffer.from(result.data, "base64"));
+    console.log("✓ social-preview.png (upload in repo Settings → Social preview)");
   }
   for (const [name, path, vp, theme, setup] of SHOTS) {
     if (only.length && !only.some((o) => name.startsWith(o))) continue;
