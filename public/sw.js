@@ -1,6 +1,6 @@
 // Network-first service worker: always try for fresh code and data, fall back to the last
 // good copy when offline. (Stale-while-revalidate kept serving old app code after deploys.)
-const CACHE = "snacklist-v6";
+const CACHE = "snacklist-v7";
 const SHELL = ["/", "/css/app.css", "/js/main.js", "/manifest.json", "/assets/favicon.svg"];
 const NEVER_CACHE = ["/api/auth/", "/api/bookmarks", "/api/github-star"];
 
@@ -22,8 +22,11 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET" || url.origin !== location.origin) return;
   if (NEVER_CACHE.some((p) => url.pathname.startsWith(p))) return;
 
+  // "no-cache" revalidates with the server (cheap 304s) instead of trusting the HTTP cache,
+  // so a deploy can never mix old and new modules.
   e.respondWith(
-    fetch(req)
+    // (Navigations can't take an init object and are never HTTP-cached anyway.)
+    (req.mode === "navigate" ? fetch(req) : fetch(req, { cache: "no-cache" }))
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();
