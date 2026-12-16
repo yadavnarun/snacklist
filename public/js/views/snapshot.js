@@ -4,7 +4,7 @@ import { html, mount, on, $, toast, download, copyText } from "../lib/dom.js";
 import { api, frequencyIndex } from "../lib/api.js";
 import {
   formatNum, formatDay, formatDayLong, relativeDay, timeAgo, langLabel, sortRepos, filterRepos,
-  summarize, SORTS, toCSV, plural, daysBetween, levels, langPath,
+  summarize, SORTS, toCSV, plural, daysBetween, levels, langHref,
 } from "../lib/format.js";
 import { prefs, bookmarks } from "../lib/store.js";
 import { repoList, skeletonRows, emptyState, errorState } from "../ui/repo-list.js";
@@ -38,7 +38,9 @@ export async function renderSnapshot(el, { mode, date: requestedDate, params }) 
     return mount(el, emptyState({ title: "No snapshots yet", body: "The first scrape hasn’t run. Check back after the next scheduled run." }));
   }
   const latest = dates[0];
-  const date = mode === "today" ? latest : requestedDate && dates.includes(requestedDate) ? requestedDate : requestedDate || latest;
+  // A well-formed date that isn't archived shows "no snapshot"; anything malformed means latest.
+  const wellFormed = /^\d{4}-\d{2}-\d{2}$/.test(requestedDate || "") && !isNaN(Date.parse(`${requestedDate}T00:00:00Z`));
+  const date = mode === "today" || !wellFormed ? latest : requestedDate;
   const available = new Set(dates);
 
   const [freq, streaks, health, dayStats] = await Promise.all([
@@ -58,15 +60,24 @@ export async function renderSnapshot(el, { mode, date: requestedDate, params }) 
   let snapshot = null;
   let loadError = null;
 
+  // Each load gets a sequence number; a slower, older response must never overwrite a newer one
+  // (e.g. switching period then language quickly). Returns false if superseded.
+  let loadSeq = 0;
   async function load() {
-    loadError = null;
-    snapshot = null;
-    if (!available.has(date)) return;
-    try {
-      snapshot = await api.snapshot({ date, period: s.period, lang: s.lang });
-    } catch (err) {
-      if (err.status !== 404) loadError = err.message;
+    const seq = ++loadSeq;
+    let next = null;
+    let error = null;
+    if (available.has(date)) {
+      try {
+        next = await api.snapshot({ date, period: s.period, lang: s.lang });
+      } catch (err) {
+        if (err.status !== 404) error = err.message;
+      }
     }
+    if (seq !== loadSeq) return false;
+    snapshot = next;
+    loadError = error;
+    return true;
   }
 
   function view() {
@@ -102,20 +113,35 @@ export async function renderSnapshot(el, { mode, date: requestedDate, params }) 
           </header>
           <section class="cal-wrap" aria-label="Archive calendar">${calendar({ available, selected: date, end: latest, days: Math.max(126, daysBetween(dates[dates.length - 1], latest) + 1), level: (d) => dayLevel(dayStats[d]?.gained), title: dayTitle })}</section>`;
 
+    return html`<div class="page">
+      ${head}
+      ${repos.length && s.lang === "all" ? langBar(sum.languages, { active: s.lang }) : ""}
+      ${savedNote(repos)}
+      ${toolbar(meta.languages || [], repos.length, shown.length)}
+      <div id="list">${listBody(repos, shown, ctx)}</div>
+    </div>`;
+  }
+
+  function listBody(repos, shown, ctx) {
     let body;
     if (loadError) body = errorState(loadError);
     else if (!available.has(date)) body = emptyState({ title: "No snapshot for this day", body: `Nothing was archived on ${formatDay(date)}.`, action: html`<a class="btn" href="/archive/${latest}">Go to latest</a>` });
     else if (!repos.length) body = emptyState({ title: `No ${s.lang === "all" ? "" : langLabel(s.lang) + " "}repos trending`, body: s.lang !== "all" ? "Try all languages, or another day." : "This snapshot is empty.", action: s.lang !== "all" ? html`<button type="button" class="btn" data-set-lang="all">Show all languages</button>` : "" });
     else if (!shown.length) body = emptyState({ title: "No matches", body: html`Nothing in this list matches “${s.q}”.`, action: html`<button type="button" class="btn" data-clear-filter>Clear filter</button>` });
     else body = repoList(shown, ctx);
+    return body;
+  }
 
-    return html`<div class="page">
-      ${head}
-      ${repos.length && s.lang === "all" ? langBar(sum.languages, { active: s.lang }) : ""}
-      ${savedNote(repos)}
-      ${toolbar(meta.languages || [], repos.length, shown.length)}
-      <div id="list">${body}</div>
-    </div>`;
+  /** Filter/sort only touch the list and its count: no full-page re-render per keystroke. */
+  function updateList() {
+    const repos = snapshot?.repos || [];
+    const shown = sortRepos(filterRepos(repos, s.q), s.sort);
+    const ctx = { freq, streaks: date === latest && s.period !== "weekly" ? streaks : null, date, period: s.period };
+    const list = $("#list", el);
+    if (!list) return update();
+    mount(list, listBody(repos, shown, ctx));
+    const count = $(".filter-count", el);
+    if (count) count.textContent = shown.length === repos.length ? "" : `${shown.length}/${repos.length}`;
   }
 
   function qsSuffix() {
@@ -153,12 +179,12 @@ export async function renderSnapshot(el, { mode, date: requestedDate, params }) 
       </div>
       <details class="menu">
         <summary class="icon-btn" aria-label="More actions" title="More">${icon("more")}</summary>
-        <div class="menu-pop" role="menu">
-          <button type="button" role="menuitem" data-act="copy">${icon("link")}Copy link to this view</button>
-          <button type="button" role="menuitem" data-act="csv">${icon("download")}Download CSV</button>
-          <button type="button" role="menuitem" data-act="json">${icon("download")}Download JSON</button>
-          ${s.lang !== "all" ? html`<a role="menuitem" href="/lang/${langPath(s.lang)}">${icon("chart")}${langLabel(s.lang)} language page</a>` : ""}
-          <a role="menuitem" href="/api/feed?${new URLSearchParams({ period: s.period, ...(s.lang !== "all" ? { lang: s.lang } : {}) }).toString()}" target="_blank" rel="noopener">${icon("rss")}RSS feed${s.lang !== "all" ? ` (${langLabel(s.lang)})` : ""}</a>
+        <div class="menu-pop">
+          <button type="button" data-act="copy">${icon("link")}Copy link to this view</button>
+          <button type="button" data-act="csv">${icon("download")}Download CSV</button>
+          <button type="button" data-act="json">${icon("download")}Download JSON</button>
+          ${s.lang !== "all" ? html`<a href="${langHref(s.lang)}">${icon("chart")}${langLabel(s.lang)} language page</a>` : ""}
+          <a href="/api/feed?${new URLSearchParams({ period: s.period, ...(s.lang !== "all" ? { lang: s.lang } : {}) }).toString()}" target="_blank" rel="noopener">${icon("rss")}RSS feed${s.lang !== "all" ? ` (${langLabel(s.lang)})` : ""}</a>
         </div>
       </details>
     </div>`;
@@ -178,7 +204,7 @@ export async function renderSnapshot(el, { mode, date: requestedDate, params }) 
       $("#list", el)?.replaceChildren();
       const list = $("#list", el);
       if (list) mount(list, skeletonRows(6));
-      await load();
+      if (!(await load())) return; // a newer load owns the view now
     }
     const active = document.activeElement?.id;
     const caret = document.activeElement?.selectionStart;
@@ -222,7 +248,7 @@ export async function renderSnapshot(el, { mode, date: requestedDate, params }) 
     s.sort = sel.value;
     prefs.set("sort", s.sort);
     syncHash();
-    update();
+    updateList();
   });
   on(el, "change", "#date-input", (e, inp) => {
     if (inp.value) navigate(`/archive/${inp.value}${qsSuffix()}`);
@@ -233,15 +259,20 @@ export async function renderSnapshot(el, { mode, date: requestedDate, params }) 
     clearTimeout(t);
     t = setTimeout(() => {
       syncHash();
-      update({ keepFocus: "filter-input" });
+      updateList();
     }, 90);
   });
   on(el, "click", "[data-clear-filter]", () => {
     s.q = "";
     syncHash();
-    update({ keepFocus: "filter-input" });
+    const input = $("#filter-input", el);
+    if (input) {
+      input.value = "";
+      input.focus();
+    }
+    updateList();
   });
-  on(el, "click", "[data-action=retry]", () => update({ reload: true }));
+  on(el, "click", "[data-action=retry]", (e) => (e.preventDefault(), update({ reload: true })));
   on(el, "click", "[data-act]", async (e, b) => {
     b.closest("details")?.removeAttribute("open");
     const repos = sortRepos(filterRepos(snapshot?.repos || [], s.q), s.sort);

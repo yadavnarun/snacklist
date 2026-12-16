@@ -1,6 +1,6 @@
 import { html, mount, on } from "../lib/dom.js";
 import { api, allTimeIndex } from "../lib/api.js";
-import { formatNum, formatFull, formatDay, addDays, daysBetween, plural, langSlug } from "../lib/format.js";
+import { formatNum, formatFull, formatDay, addDays, daysBetween, plural } from "../lib/format.js";
 import { repoName, langDot, saveButton, emptyState, errorState } from "../ui/repo-list.js";
 import { dotStrip, langShareChart, meter } from "../ui/charts.js";
 import { icon } from "../ui/icons.js";
@@ -22,7 +22,7 @@ export async function renderInsights(el, { params }) {
   } catch (err) {
     if (err.status === 404) return mount(el, emptyState({ title: "No insights yet", body: "Insights appear after the first few scrapes have been archived." }));
     mount(el, errorState(err.message));
-    on(el, "click", "[data-action=retry]", () => renderInsights(el, { params }));
+    on(el, "click", "[data-action=retry]", (e) => (e.preventDefault(), renderInsights(el, { params })));
     return;
   }
 
@@ -198,7 +198,7 @@ function allTimeView(data) {
       </section>
 
       ${langTotals.length ? html`<section class="panel panel-wide">
-        <header class="panel-head"><h2>${icon("chart")}Language share, all time</h2><p>Share of the daily list by language · <a href="/lang/${langSlug(langTotals[0][0])}">explore a language</a></p></header>
+        <header class="panel-head"><h2>${icon("chart")}Language share, all time</h2><p>Share of the daily list by language · <a href="/lang">explore by language</a></p></header>
         ${langShareChart(trends, langTrends.colors, { dates: Object.keys(days).sort() })}
       </section>` : ""}
     </div>

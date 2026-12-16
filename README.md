@@ -103,6 +103,14 @@ All read endpoints are public, CORS-enabled and cached.
 - The OAuth app asks for `public_repo` (needed to star) and `user` (needed for star lists).
   Unsaving a repo removes it from the `snacklist` list only. Your star and your other lists are left alone.
 - All page rendering goes through an auto-escaping template tag (`public/js/lib/dom.js`).
+- Strict CSP (no inline scripts, `script-src 'self'`), HSTS, nosniff, `frame-ancestors 'none'` on every
+  response. Static files get them from `public/_headers`, Functions from `functions/_middleware.js`;
+  a test keeps both in sync with `functions/lib/security-headers.js`.
+- `public/_routes.json` limits which paths invoke Functions; static assets are served free.
+- State-changing API calls reject cross-origin `Origin` headers (CSRF), and GitHub star-list
+  updates fail closed if a list can't be read completely, so other memberships are never dropped.
+- `npm audit`: the remaining moderate `css-what` advisories only affect parsing untrusted CSS
+  selectors; the scraper uses fixed selectors. Accepted until cheerio ships the fixed major.
 
 Found a vulnerability? Please open a private security advisory on GitHub instead of an issue.
 

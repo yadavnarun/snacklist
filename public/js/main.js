@@ -1,6 +1,6 @@
 import { html, mount, on, $, $$, toast } from "./lib/dom.js";
 import { api, frequencyIndex } from "./lib/api.js";
-import { formatNum, langLabel, langPath } from "./lib/format.js";
+import { formatNum, langLabel, langHref } from "./lib/format.js";
 import { bookmarks, state, subscribe, loadUser, signOut, toggleBookmark, currentTheme, setTheme } from "./lib/store.js";
 import { parsePath, startRouter, navigate, interceptLinks } from "./router.js";
 import { icon } from "./ui/icons.js";
@@ -11,6 +11,7 @@ import { renderLang } from "./views/lang.js";
 import { renderRepo } from "./views/repo.js";
 import { renderSaved } from "./views/saved.js";
 import { emptyState } from "./ui/repo-list.js";
+import { wireCalendarKeys } from "./ui/charts.js";
 
 const TITLES = { today: "Trending today", archive: "Archive", recap: "Weekly recap", lang: "Languages", insights: "Insights", saved: "Saved" };
 const app = $("#app");
@@ -48,11 +49,19 @@ async function route({ pop = false } = {}) {
     else mount(root, emptyState({ title: "Page not found", action: html`<a class="btn" href="/">Go to Today</a>` }));
   } catch (err) {
     console.error(err);
-    if (token === navToken) mount(root, emptyState({ title: "Something broke", body: err.message, action: html`<button class="btn" type="button" onclick="location.reload()">Reload</button>` }));
+    if (token === navToken) mount(root, emptyState({ title: "Something broke", body: err.message, action: html`<button class="btn" type="button" data-reload>Reload</button>` }));
   }
   if (token !== navToken) return;
   window.scrollTo(0, pop ? scrollMemory.get(currentKey) ?? 0 : 0);
-  focusIndex = -1;
+  // Move focus to the new page's heading so keyboard and screen-reader users land on it
+  // (the link they activated was just removed). Skipped on first load and back/forward.
+  if (!pop && document.activeElement !== $("#palette-input")) {
+    const h1 = root.querySelector("h1");
+    if (h1) {
+      h1.setAttribute("tabindex", "-1");
+      h1.focus({ preventScroll: true });
+    }
+  }
 }
 
 // ---- header: theme, auth, saved count ----------------------------------------
@@ -68,10 +77,10 @@ function renderAuth() {
   if (state.user) {
     mount(slot, html`<details class="menu menu-right">
       <summary class="avatar-btn" aria-label="Account menu"><img src="${state.user.avatar_url}" alt="" width="28" height="28"></summary>
-      <div class="menu-pop" role="menu">
+      <div class="menu-pop">
         <p class="menu-label">Signed in as <strong>${state.user.username}</strong></p>
-        <a role="menuitem" href="/saved">${icon("bookmark")}Saved repos</a>
-        <button type="button" role="menuitem" data-signout>${icon("x")}Sign out</button>
+        <a href="/saved">${icon("bookmark")}Saved repos</a>
+        <button type="button" data-signout>${icon("x")}Sign out</button>
       </div>
     </details>`);
   } else {
@@ -149,13 +158,16 @@ async function updatePalette(q) {
   if (query.length >= 1) {
     const langs = ((await api.meta().catch(() => null))?.languages || []).filter((l) => l.startsWith(query) || (query.length >= 3 && l.includes(query)));
     if (seq !== searchSeq) return;
-    cmds.unshift(...langs.slice(0, 3).map((l) => ({ kind: "cmd", label: `${langLabel(l)} language page`, href: `/lang/${langPath(l)}`, icon: "chart", hint: "" })));
+    cmds.unshift(...langs.slice(0, 3).map((l) => ({ kind: "cmd", label: `${langLabel(l)} language page`, href: langHref(l), icon: "chart", hint: "" })));
   }
   let repos = [];
   if (query.length >= 2) {
     const local = [...(await frequencyIndex()).values()].filter((r) => r.name.toLowerCase().includes(query)).slice(0, 8);
     repos = local;
     drawPalette(cmds, repos, query, true);
+    // Local matches show instantly; the server search waits for a typing pause.
+    await new Promise((r) => setTimeout(r, 180));
+    if (seq !== searchSeq) return;
     try {
       const res = await api.search(query);
       if (seq !== searchSeq) return;
@@ -195,7 +207,8 @@ function drawPalette(cmds, repos, query, pending) {
       <span class="pal-main pal-cmd">${icon(it.icon)}${it.label}</span>${it.hint ? html`<kbd>${it.hint}</kbd>` : ""}
     </li>`;
   }
-  $("#palette-input").setAttribute("aria-activedescendant", paletteItems.length ? `pal-${paletteSel}` : "");
+  if (paletteItems.length) $("#palette-input").setAttribute("aria-activedescendant", `pal-${paletteSel}`);
+  else $("#palette-input").removeAttribute("aria-activedescendant");
 }
 
 function choosePalette(i) {
@@ -216,28 +229,34 @@ function movePalette(d) {
 
 // ---- keyboard -------------------------------------------------------------------
 
-let focusIndex = -1;
 let pendingG = 0;
 
 function rows() {
   return $$(".view .rows:not(.is-loading) > .row");
 }
 
+// The highlighted row is the source of truth (not a stored index): when a list re-renders
+// (filter, sort, save) the highlight disappears and o/s/h/Enter correctly act on nothing.
+function focusIndex() {
+  return rows().findIndex((r) => r.classList.contains("is-focused"));
+}
+
 function focusRow(i) {
   const list = rows();
   if (!list.length) return;
-  focusIndex = Math.max(0, Math.min(list.length - 1, i));
-  list.forEach((r, j) => r.classList.toggle("is-focused", j === focusIndex));
-  const row = list[focusIndex];
+  const idx = Math.max(0, Math.min(list.length - 1, i));
+  list.forEach((r, j) => r.classList.toggle("is-focused", j === idx));
+  const row = list[idx];
   const rect = row.getBoundingClientRect();
   const headerH = $(".header").offsetHeight + 8;
   if (rect.top < headerH || rect.bottom > innerHeight - 70) {
-    window.scrollBy({ top: rect.top - headerH - innerHeight / 3, behavior: "smooth" });
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollBy({ top: rect.top - headerH - innerHeight / 3, behavior: reduce ? "auto" : "smooth" });
   }
 }
 
 function focusedRepo() {
-  return rows()[focusIndex]?.dataset.repo;
+  return $(".view .rows > .row.is-focused")?.dataset.repo;
 }
 
 function toggleTheme() {
@@ -282,18 +301,20 @@ function handleKey(e) {
       break;
     case "j":
     case "ArrowDown":
-      if (e.key === "ArrowDown" && focusIndex < 0) return;
+      if (e.key === "ArrowDown" && focusIndex() < 0) return;
       e.preventDefault();
-      focusRow(focusIndex + 1);
+      focusRow(focusIndex() + 1);
       break;
     case "k":
     case "ArrowUp":
-      if (e.key === "ArrowUp" && focusIndex < 0) return;
+      if (e.key === "ArrowUp" && focusIndex() < 0) return;
       e.preventDefault();
-      focusRow(focusIndex - 1);
+      focusRow(focusIndex() - 1);
       break;
     case "o":
     case "Enter": {
+      // Enter belongs to whatever control has focus; only "o" always opens the highlighted row.
+      if (e.key === "Enter" && e.target.closest?.("a, button, summary, [role=button], label")) break;
       const n = focusedRepo();
       if (n) {
         e.preventDefault();
@@ -324,12 +345,18 @@ function handleKey(e) {
     case "]":
       $(".view")?.dispatchEvent(new CustomEvent("snack:key", { detail: e.key }));
       break;
-    case "Escape":
-      if (focusIndex >= 0) {
-        rows().forEach((r) => r.classList.remove("is-focused"));
-        focusIndex = -1;
+    case "Escape": {
+      const open = $$("details.menu[open]");
+      if (open.length) {
+        open.forEach((d) => {
+          d.removeAttribute("open");
+          d.querySelector("summary")?.focus();
+        });
+        break;
       }
+      rows().forEach((r) => r.classList.remove("is-focused"));
       break;
+    }
   }
 }
 
@@ -349,6 +376,14 @@ function boot() {
 
   $("#theme-btn").addEventListener("click", toggleTheme);
   $$("[data-open-palette]").forEach((b) => b.addEventListener("click", () => openPalette()));
+  // Delegated instead of inline onclick="" so the CSP can forbid inline handlers.
+  on(document, "click", "[data-open-help]", () => openHelp());
+  on(document, "click", "[data-reload]", () => location.reload());
+  // Views that can retry in place handle this and preventDefault; any other error state
+  // (e.g. /api/meta failing before a view wired its listeners) re-runs the route.
+  on(document, "click", "[data-action=retry]", (e) => {
+    if (!e.defaultPrevented) route({ pop: true });
+  });
   on(document, "click", "[data-save]", (e, b) => {
     e.preventDefault();
     onSave(b.dataset.save);
@@ -384,6 +419,7 @@ function boot() {
     d.addEventListener("click", (e) => e.target === d && d.close());
   }
 
+  wireCalendarKeys(document); // before handleKey: it preventDefaults arrow keys inside calendars
   document.addEventListener("keydown", handleKey);
   interceptLinks();
   startRouter(route);

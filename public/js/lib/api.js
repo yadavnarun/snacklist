@@ -2,6 +2,7 @@
 
 const cache = new Map(); // url -> { at, promise }
 const TTL = 5 * 60_000;
+const MAX_ENTRIES = 150;
 
 export class ApiError extends Error {
   constructor(status, message) {
@@ -19,6 +20,8 @@ export function getJSON(url, { ttl = TTL, fresh = false } = {}) {
     return body;
   });
   cache.set(url, { at: Date.now(), promise });
+  // Bounded: Map keeps insertion order, so the first key is the oldest entry.
+  if (cache.size > MAX_ENTRIES) cache.delete(cache.keys().next().value);
   promise.catch(() => cache.delete(url));
   return promise;
 }

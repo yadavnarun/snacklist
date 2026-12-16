@@ -1,21 +1,34 @@
 import { siteOrigin } from "./lib/http.js";
 import { getJSON } from "./lib/data.js";
-import { langPath } from "../public/js/lib/format.js";
+import { edgeCached } from "./lib/edge-cache.js";
+import { langHref } from "../public/js/lib/format.js";
 
 const MAX_URLS = 45000; // sitemap protocol limit is 50k
 
-export async function onRequestGet({ request, env }) {
+export function onRequestGet(ctx) {
+  return edgeCached(ctx, () => buildSitemap(ctx));
+}
+
+async function buildSitemap({ request, env }) {
   const origin = siteOrigin(request, env);
-  const [index, names] = await Promise.all([getJSON(env, "index.json"), getJSON(env, "analytics/names.json")]);
+  const [index, names, freq] = await Promise.all([
+    getJSON(env, "index.json"),
+    getJSON(env, "analytics/names.json"),
+    getJSON(env, "analytics/frequency.json"),
+  ]);
+  // Every repo ever trended; before the all-time index exists, the 90-day ones.
+  const repos = names?.repos?.length
+    ? names.repos.map(([name, , , lastSeen]) => [name, lastSeen])
+    : (freq?.repos || []).map((r) => [r.name, r.lastSeen]);
   const latest = index?.availableDates?.[0];
   const urls = [
     { loc: "/", lastmod: latest, priority: "1.0" },
     { loc: "/insights", lastmod: latest, priority: "0.8" },
     { loc: "/recap", lastmod: latest, priority: "0.8" },
     { loc: "/lang", lastmod: latest, priority: "0.6" },
-    ...(index?.languages || []).map((l) => ({ loc: `/lang/${encodeURIComponent(langPath(l))}`, lastmod: latest, priority: "0.6" })),
+    ...(index?.languages || []).map((l) => ({ loc: langHref(l), lastmod: latest, priority: "0.6" })),
     ...(index?.availableDates || []).map((d) => ({ loc: `/archive/${d}`, lastmod: d, priority: "0.5" })),
-    ...(names?.repos || []).map(([name, , , lastSeen]) => ({ loc: `/repo/${name}`, lastmod: lastSeen, priority: "0.6" })),
+    ...repos.map(([name, lastSeen]) => ({ loc: `/repo/${name}`, lastmod: lastSeen, priority: "0.6" })),
   ].slice(0, MAX_URLS);
 
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");

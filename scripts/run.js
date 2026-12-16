@@ -41,11 +41,14 @@ async function main() {
   const health = {
     lastScrape: startISO,
     durationSeconds: parseFloat(elapsed),
-    totalSnapshots: result.snapshots.length,
+    date: result.date,
+    totalSnapshots: result.snapshots.length + result.failures.length,
     successSnapshots: nonEmpty.length,
-    failedSnapshots: emptySnapshots.length,
+    failedSnapshots: emptySnapshots.length + result.failures.length,
+    failed: [...result.failures, ...emptySnapshots.map((s) => s.key)],
     languages: result.languages,
-    status: "ok",
+    // "degraded" = the run published, but some language pages errored or parsed empty.
+    status: result.failures.length || emptySnapshots.length ? "degraded" : "ok",
   };
   await uploadJSON("health.json", health);
   console.log("Health data uploaded");

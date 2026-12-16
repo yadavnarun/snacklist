@@ -35,6 +35,7 @@ export function langBar(breakdown, { active = "all", limit = 7 } = {}) {
  */
 export function calendar({ available, selected, end, days = 126, level, title, href = (d) => `/archive/${d}`, label = "Archive calendar" }) {
   const weeks = calendarWeeks(end, days);
+  const tabStop = selected && available.has(selected) ? selected : [...weeks.flat()].reverse().find((d) => d && available.has(d));
   const months = [];
   weeks.forEach((w, i) => {
     const first = w.find(Boolean);
@@ -56,8 +57,9 @@ export function calendar({ available, selected, end, days = 126, level, title, h
         const has = available.has(d);
         const text = has ? `${formatDay(d)}${title ? title(d) || "" : ""}` : `${formatDay(d)} (none)`;
         const lv = has && level ? level(d) : 0;
+        // Roving tabindex: one tab stop for the whole grid; arrow keys move (see wireCalendarKeys).
         return has
-          ? html`<a role="gridcell" class="cal-cell has${lv ? ` l${lv}` : ""}${d === selected ? " is-selected" : ""}" href="${href(d)}" title="${text}" aria-label="${text}"${d === selected ? raw(' aria-current="date"') : ""}></a>`
+          ? html`<a role="gridcell" class="cal-cell has${lv ? ` l${lv}` : ""}${d === selected ? " is-selected" : ""}" href="${href(d)}" data-date="${d}" tabindex="${d === tabStop ? "0" : "-1"}" title="${text}" aria-label="${text}"${d === selected ? raw(' aria-current="date"') : ""}></a>`
           : html`<span role="gridcell" class="cal-cell" title="${text}"></span>`;
       })}</div>`)}
     </div>
@@ -151,4 +153,35 @@ export function gainBars(points, { end, height = 120, valueLabel = (v) => `+${fo
     </div>
     <figcaption><span>${formatDay(start, { month: "short", day: "numeric", year: "numeric" })}</span><span>${formatDay(end, { month: "short", day: "numeric", year: "numeric" })}</span></figcaption>
   </figure>`;
+}
+
+/**
+ * Arrow-key navigation for calendar grids (one delegated listener for the whole app).
+ * Left/Right move a week, Up/Down a day, Home/End to the ends; days without data are skipped.
+ */
+export function wireCalendarKeys(root) {
+  const STEP = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 };
+  root.addEventListener("keydown", (e) => {
+    const cell = e.target.closest?.(".cal-grid a.cal-cell[data-date]");
+    if (!cell || !(e.key in STEP || e.key === "Home" || e.key === "End")) return;
+    const grid = cell.closest(".cal-grid");
+    const cells = [...grid.querySelectorAll("a.cal-cell[data-date]")];
+    let target = null;
+    if (e.key === "Home") target = cells[0];
+    else if (e.key === "End") target = cells[cells.length - 1];
+    else {
+      const byDate = new Map(cells.map((c) => [c.dataset.date, c]));
+      let d = cell.dataset.date;
+      for (let i = 0; i < 120 && !target; i++) {
+        d = addDays(d, STEP[e.key]);
+        target = byDate.get(d) || null;
+        if (d < cells[0].dataset.date || d > cells[cells.length - 1].dataset.date) break;
+      }
+    }
+    e.preventDefault();
+    if (!target) return;
+    cell.tabIndex = -1;
+    target.tabIndex = 0;
+    target.focus();
+  });
 }

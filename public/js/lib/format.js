@@ -87,14 +87,28 @@ export function langSlug(name) {
   return String(name || "").toLowerCase().replace(/\s+/g, " ").trim();
 }
 
-/** URL-friendly form for /lang/ pages ("jupyter notebook" -> "jupyter-notebook"). */
+/** Readable path segment for /lang/ pages ("jupyter notebook" -> "jupyter-notebook"). Unencoded. */
 export function langPath(name) {
   return langSlug(name).replace(/ /g, "-");
 }
 
-/** Resolves a /lang/ path segment back to an archive slug from the known list. */
+/** Href for a language page, safely encoded ("c#" -> "/lang/c%23", not a #fragment). */
+export function langHref(name) {
+  return `/lang/${encodeURIComponent(langPath(name))}`;
+}
+
+/**
+ * Resolves a /lang/ path segment back to an archive slug from the known list.
+ * Accepts raw or already-decoded segments; malformed escapes never throw.
+ */
 export function langFromPath(segment, languages) {
-  const want = langPath(decodeURIComponent(segment || ""));
+  let s = String(segment || "");
+  try {
+    s = decodeURIComponent(s);
+  } catch {
+    /* already decoded, or malformed: compare as-is */
+  }
+  const want = langPath(s);
   return (languages || []).find((l) => langPath(l) === want) || null;
 }
 

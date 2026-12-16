@@ -1,5 +1,7 @@
 import { signJWT, parseCookie, setSessionCookie } from "../../lib/auth.js";
-import { siteOrigin } from "../../lib/http.js";
+import { siteOrigin, isValidRepoName } from "../../lib/http.js";
+import { insertBookmarks } from "../../lib/bookmarks-db.js";
+import { MAX_BOOKMARKS } from "../bookmarks.js";
 import { encryptToken } from "../../lib/token-crypto.js";
 import { ghHeaders, findOrCreateList, listRepos } from "../../lib/github.js";
 
@@ -30,7 +32,7 @@ export async function onRequestGet({ request, env }) {
       redirect_uri: `${origin}/api/auth/callback`,
     }),
   });
-  const tokenData = await tokenRes.json();
+  const tokenData = await tokenRes.json().catch(() => ({ error: "invalid_response" }));
   if (tokenData.error || !tokenData.access_token) {
     return fail("GitHub sign-in failed. Please try again.", 400);
   }
@@ -56,11 +58,9 @@ export async function onRequestGet({ request, env }) {
     const listId = await findOrCreateList(accessToken, `Bookmarks synced from ${new URL(origin).host}`);
     if (listId) {
       await env.DB.prepare("UPDATE users SET github_list_id = ? WHERE github_id = ?").bind(listId, github_id).run();
-      const repos = await listRepos(accessToken, listId);
-      const stmts = repos.map((repo) =>
-        env.DB.prepare("INSERT OR IGNORE INTO bookmarks (github_id, repo_name) VALUES (?, ?)").bind(github_id, repo)
-      );
-      for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50));
+      const repos = (await listRepos(accessToken, listId)).filter(isValidRepoName).slice(0, MAX_BOOKMARKS);
+      const stmts = insertBookmarks(env.DB, github_id, repos);
+      if (stmts.length) await env.DB.batch(stmts);
     }
   } catch (err) {
     console.error("snacklist list sync failed", err);

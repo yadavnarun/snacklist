@@ -39,30 +39,38 @@ export async function findOrCreateList(token, description) {
   return created?.createUserList?.list?.id || null;
 }
 
-/** All repos ("owner/name") in the given list, paginated. */
-export async function listRepos(token, listId) {
+// Upper bound on list pages we will walk. Hitting it means we can't see a complete list,
+// and since updateUserListsForItem *replaces* memberships, callers must not mutate then.
+const MAX_LIST_PAGES = 20;
+
+export class IncompleteListError extends Error {}
+
+const ITEMS = `items(first: 100, after: $after) {
+  nodes { ... on Repository { nameWithOwner } }
+  pageInfo { hasNextPage endCursor }
+}`;
+
+/** Remaining pages of one list after `after`. */
+async function restOfList(token, listId, after) {
   const repos = [];
-  let after = null;
-  for (let page = 0; page < 20; page++) {
-    const data = await graphql(
-      token,
-      `query($id: ID!, $after: String) {
-        node(id: $id) { ... on UserList {
-          items(first: 100, after: $after) {
-            nodes { ... on Repository { nameWithOwner } }
-            pageInfo { hasNextPage endCursor }
-          }
-        } }
-      }`,
-      { id: listId, after }
-    );
+  for (let page = 0; after; page++) {
+    if (page >= MAX_LIST_PAGES) throw new IncompleteListError(`List ${listId} is too large to read completely`);
+    const data = await graphql(token, `query($id: ID!, $after: String) { node(id: $id) { ... on UserList { ${ITEMS} } } }`, { id: listId, after });
     const items = data?.node?.items;
-    if (!items) break;
+    if (!items) throw new IncompleteListError(`List ${listId} could not be read`);
     for (const n of items.nodes) if (n?.nameWithOwner) repos.push(n.nameWithOwner);
-    if (!items.pageInfo.hasNextPage) break;
-    after = items.pageInfo.endCursor;
+    after = items.pageInfo.hasNextPage ? items.pageInfo.endCursor : null;
   }
   return repos;
+}
+
+/** All repos ("owner/name") in the given list. Throws IncompleteListError rather than return a partial list. */
+export async function listRepos(token, listId) {
+  const data = await graphql(token, `query($id: ID!, $after: String) { node(id: $id) { ... on UserList { ${ITEMS} } } }`, { id: listId, after: null });
+  const items = data?.node?.items;
+  if (!items) throw new IncompleteListError(`List ${listId} could not be read`);
+  const first = items.nodes.map((n) => n?.nameWithOwner).filter(Boolean);
+  return items.pageInfo.hasNextPage ? [...first, ...(await restOfList(token, listId, items.pageInfo.endCursor))] : first;
 }
 
 export async function repoNodeId(token, owner, name) {
@@ -80,13 +88,26 @@ export async function repoNodeId(token, owner, name) {
  * before adding/removing one, or we'd silently drop the repo from the user's other lists.
  */
 export async function listsContaining(token, repo) {
-  const data = await graphql(token, `{ viewer { lists(first: 100) { nodes { id } } } }`);
-  const ids = (data?.viewer?.lists?.nodes || []).map((l) => l.id);
+  // One query returns every list with its first 100 items; only larger lists need more calls.
+  // This keeps the common case at a single GitHub subrequest.
+  const data = await graphql(
+    token,
+    `query($after: String) { viewer { lists(first: 100) {
+      pageInfo { hasNextPage }
+      nodes { id ${ITEMS} }
+    } } }`,
+    { after: null }
+  );
+  const lists = data?.viewer?.lists;
+  if (!lists) throw new IncompleteListError("Could not read your GitHub lists");
+  if (lists.pageInfo.hasNextPage) throw new IncompleteListError("More than 100 GitHub lists; refusing to edit memberships");
   const target = repo.toLowerCase();
+  const has = (names) => names.some((r) => r.toLowerCase() === target);
   const containing = [];
-  for (const id of ids) {
-    const repos = await listRepos(token, id);
-    if (repos.some((r) => r.toLowerCase() === target)) containing.push(id);
+  for (const list of lists.nodes) {
+    let names = list.items.nodes.map((n) => n?.nameWithOwner).filter(Boolean);
+    if (!has(names) && list.items.pageInfo.hasNextPage) names = await restOfList(token, list.id, list.items.pageInfo.endCursor);
+    if (has(names)) containing.push(list.id);
   }
   return containing;
 }

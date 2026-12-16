@@ -2,7 +2,7 @@
 
 import { html, mount } from "../lib/dom.js";
 import { api, allTimeIndex, frequencyIndex } from "../lib/api.js";
-import { formatFull, formatDay, langFromPath, langLabel, langPath } from "../lib/format.js";
+import { formatFull, formatDay, langFromPath, langLabel, langHref, sanitizeColor } from "../lib/format.js";
 import { repoName, saveButton, repoList, emptyState, errorState } from "../ui/repo-list.js";
 import { gainBars, meter } from "../ui/charts.js";
 import { icon } from "../ui/icons.js";
@@ -24,7 +24,7 @@ export async function renderLang(el, { rest }) {
   if (!slug) {
     return mount(el, html`<div class="page">
       <header class="page-head"><p class="eyebrow">Languages</p><h1>Pick a language</h1></header>
-      <ul class="pills">${languages.map((l) => html`<li><a class="pill" href="/lang/${langPath(l)}">${langLabel(l)}</a></li>`)}</ul>
+      <ul class="pills">${languages.map((l) => html`<li><a class="pill" href="${langHref(l)}">${langLabel(l)}</a></li>`)}</ul>
     </div>`);
   }
 
@@ -40,8 +40,8 @@ export async function renderLang(el, { rest }) {
   // Display name as GitHub spells it ("C#", "Jupyter Notebook"), from any data that has it.
   const pool = all || [...freq.values()];
   const name = pool.find((r) => r.language && r.language.toLowerCase() === slug)?.language || langLabel(slug);
-  const color = colors[name];
-  document.title = `${name} on GitHub Trending · Snacklist`;
+  const color = sanitizeColor(colors[name]);
+  if (el.isConnected) document.title = `${name} on GitHub Trending · Snacklist`; // a newer navigation may have replaced this view
 
   const mine = pool.filter((r) => r.language === name);
   const leaders = [...mine].sort((a, b) => b.count - a.count || (b.maxStars || 0) - (a.maxStars || 0)).slice(0, LEADERS);

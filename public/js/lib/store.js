@@ -66,6 +66,12 @@ export async function signOut() {
   await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
   state.user = null;
   state.sync = "idle";
+  // The device copy mirrored this account's server list; don't leave it for the next
+  // person who signs in here (their first-login merge would upload it to their account).
+  saved = new Set();
+  pendingEdits.clear();
+  persist();
+  emit("bookmarks");
   emit("user");
 }
 
@@ -99,6 +105,31 @@ async function serverCall(method, path, body) {
   return res.json().catch(() => ({}));
 }
 
+// Saves/unsaves made while a server round-trip is in flight; replayed over server state so a
+// sync that started earlier can't undo them. name -> wanted state (true = saved).
+const pendingEdits = new Map();
+
+// Per-repo write queue: writes for one repo run in order and always send the *current*
+// state, so rapid toggles (or toggle + Undo) converge instead of racing.
+const writeChains = new Map();
+function queueWrite(name) {
+  const run = async () => {
+    const want = saved.has(name);
+    if (want) await serverCall("PUT", `/api/bookmarks/${name}`);
+    else await serverCall("DELETE", `/api/bookmarks/${name}`);
+    await serverCall("POST", "/api/github-star", { repo: name, action: want ? "star" : "unstar" });
+  };
+  const next = (writeChains.get(name) || Promise.resolve()).catch(() => {}).then(run);
+  writeChains.set(name, next);
+  next.finally(() => {
+    if (writeChains.get(name) === next) {
+      writeChains.delete(name);
+      pendingEdits.delete(name);
+    }
+  }).catch(() => {});
+  return next;
+}
+
 async function syncFromServer() {
   setSync("syncing");
   try {
@@ -110,13 +141,15 @@ async function syncFromServer() {
       if (localOnly.length) {
         await serverCall("PUT", "/api/bookmarks", { bookmarks: [...remote, ...localOnly] });
         localOnly.forEach((n) => remote.add(n));
-        // Best effort: mirror uploaded bookmarks into the GitHub list.
-        for (const repo of localOnly) {
-          serverCall("POST", "/api/github-star", { repo, action: "star" }).catch(() => {});
-        }
+        // Best effort, one at a time: mirror uploaded bookmarks into the GitHub list without
+        // a burst of parallel GitHub API calls.
+        (async () => {
+          for (const repo of localOnly) await serverCall("POST", "/api/github-star", { repo, action: "star" }).catch(() => {});
+        })();
       }
       ls.set(mergedKey, true);
     }
+    for (const [name, want] of pendingEdits) want ? remote.add(name) : remote.delete(name);
     saved = remote;
     persist();
     emit("bookmarks");
@@ -134,11 +167,10 @@ export async function toggleBookmark(name) {
   emit("bookmarks");
 
   if (!state.user) return adding;
+  pendingEdits.set(name, adding);
   setSync("syncing");
   try {
-    if (adding) await serverCall("PUT", `/api/bookmarks/${name}`);
-    else await serverCall("DELETE", `/api/bookmarks/${name}`);
-    await serverCall("POST", "/api/github-star", { repo: name, action: adding ? "star" : "unstar" });
+    await queueWrite(name);
     setSync("synced");
   } catch {
     setSync("error");
@@ -156,6 +188,11 @@ export function importBookmarks(names) {
   }
   persist();
   emit("bookmarks");
-  if (state.user && added) serverCall("PUT", "/api/bookmarks", { bookmarks: [...saved] }).catch(() => setSync("error"));
+  if (state.user && added) {
+    // Merge with the server copy rather than replacing it: this device's list may be stale.
+    serverCall("GET", "/api/bookmarks")
+      .then(({ bookmarks: rows }) => serverCall("PUT", "/api/bookmarks", { bookmarks: [...new Set([...rows.map((r) => r.repo_name), ...saved])] }))
+      .catch(() => setSync("error"));
+  }
   return added;
 }

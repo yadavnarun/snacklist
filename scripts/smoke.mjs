@@ -74,6 +74,9 @@ try {
       pageErrors.push(d.params.exceptionDetails.exception?.description?.split("\n")[0] || d.params.exceptionDetails.text);
     } else if (d.method === "Runtime.consoleAPICalled" && d.params.type === "error") {
       pageErrors.push(d.params.args.map((a) => a.value ?? a.description).join(" "));
+    } else if (d.method === "Log.entryAdded" && d.params.entry.level === "error" && d.params.entry.source !== "network") {
+      // Browser-generated errors, e.g. CSP violations, never reach the page's console API.
+      pageErrors.push(`[${d.params.entry.source}] ${d.params.entry.text}`);
     }
   };
   const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
@@ -110,6 +113,7 @@ try {
 
   await send("Page.enable");
   await send("Runtime.enable");
+  await send("Log.enable");
 
   for (const width of WIDTHS) {
     await send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: width < 700 });

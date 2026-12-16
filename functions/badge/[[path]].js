@@ -1,9 +1,10 @@
 import { isValidRepoName } from "../lib/http.js";
 import { getRepoHistory } from "../lib/data.js";
 import { badgeMessage, renderBadge } from "../lib/badge.js";
+import { edgeCached } from "../lib/edge-cache.js";
 
 /** GET /badge/:owner/:repo.svg -> "snacklist | trended 12 days · peak #1" */
-export async function onRequestGet({ params, env }) {
+async function handle({ params, env }) {
   const parts = params.path || [];
   const name = parts.join("/").replace(/\.svg$/i, "");
   const headers = {
@@ -17,4 +18,9 @@ export async function onRequestGet({ params, env }) {
   }
   const repo = await getRepoHistory(env, name);
   return new Response(renderBadge("snacklist", badgeMessage(repo)), { headers });
+}
+
+/** Same response for every visitor; served from the edge cache when warm. */
+export function onRequestGet(ctx) {
+  return edgeCached(ctx, () => handle(ctx));
 }

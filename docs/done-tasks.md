@@ -156,3 +156,11 @@
 - Repo page: stars gained per trending day chart (per-appearance points in history shards)
 - Recap v2: shared pure lib (public/js/lib/recap.js), language shift + dropped off vs last week, /api/recap-feed RSS
 - npm run smoke: headless Chrome route/nav/console/overflow check at 390 + 1280
+- Audit round: strict CSP + HSTS on all responses (boot.js replaces inline script), _routes.json, CSRF origin check, HEAD support
+- GitHub lists: single query for list memberships, fail closed (409) on oversized lists, generic upstream error messages
+- D1: multi-row bookmark inserts within free-plan param/query limits; OAuth callback sync batched
+- Edge caching (caches.default) for search, archive, repo, badge, feed, recap RSS, sitemap
+- Validation: real calendar dates only, malformed /lang URIs no longer 500, canonical URLs, archive soft-404 noindex
+- Scrape health reports failed snapshots ("degraded"); snapshots stamped with run date
+- Frontend: load races, title races, focus after navigation, calendar roving tabindex + arrow keys, Escape closes menus, filter without full re-render, palette debounce, bookmark sync ordering, WCAG contrast + touch targets, SW cache cap + timeout
+- npm audit fix (high undici via override); smoke test fails on CSP/browser log errors

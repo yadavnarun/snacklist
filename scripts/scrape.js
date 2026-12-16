@@ -52,7 +52,8 @@ const SEL = {
   avatars: ['a[data-hovercard-type="user"] img', "span a img", ".avatar-user"],
 };
 
-export function parseRepos(html, period, language) {
+/** @param {string} [date]  snapshot date (YYYY-MM-DD); the run passes one so every file of a run agrees with its key. */
+export function parseRepos(html, period, language, date = new Date().toISOString().split("T")[0]) {
   const $ = cheerio.load(html);
   const repos = [];
 
@@ -128,7 +129,7 @@ export function parseRepos(html, period, language) {
   });
 
   return {
-    date: new Date().toISOString().split("T")[0],
+    date,
     period,
     language: language || "all",
     fetchedAt: new Date().toISOString(),
@@ -158,6 +159,7 @@ function langToSlug(lang) {
 
 export async function scrapeAll() {
   const allSnapshots = [];
+  const failures = []; // pages that errored (network/HTTP), distinct from pages that parsed empty
   const today = new Date().toISOString().split("T")[0];
 
   for (const period of PERIODS) {
@@ -166,9 +168,10 @@ export async function scrapeAll() {
       const html = await fetchPage(`${BASE_URL}?since=${period}`);
       allSnapshots.push({
         key: `snapshots/${today}/${period}-all.json`,
-        data: parseRepos(html, period, "all"),
+        data: parseRepos(html, period, "all", today),
       });
     } catch (err) {
+      failures.push(`${period}/all`);
       console.error(`Failed to scrape ${period}/all: ${err.message}`);
     }
     await sleep(DELAY_MS);
@@ -188,9 +191,10 @@ export async function scrapeAll() {
         const html = await fetchPage(url);
         allSnapshots.push({
           key: `snapshots/${today}/${period}-${lang.toLowerCase()}.json`,
-          data: parseRepos(html, period, lang),
+          data: parseRepos(html, period, lang, today),
         });
       } catch (err) {
+        failures.push(`${period}/${lang}`);
         console.error(`Failed to scrape ${period}/${lang}: ${err.message}`);
       }
       await sleep(DELAY_MS);
@@ -198,7 +202,7 @@ export async function scrapeAll() {
   }
 
   console.log(`Scraped ${allSnapshots.length} snapshots total`);
-  return { snapshots: allSnapshots, languages: activeLanguages, date: today };
+  return { snapshots: allSnapshots, languages: activeLanguages, date: today, failures };
 }
 
 if (process.argv[1]?.endsWith("scrape.js")) {

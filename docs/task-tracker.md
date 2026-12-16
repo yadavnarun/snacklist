@@ -9,3 +9,7 @@ Read ONLY this file before each iteration. Check done-tasks.md only if unsure wh
 - OG images: PNG renderer exceeds comfortable free-tier Worker size; revisit (pre-render in the scrape job?)
 - Cloudflare zone Browser Cache TTL -> "Respect Existing Headers" (user decision; see USER-ACTION-ITEMS)
 - Run `npm run smoke` in CI only if Actions minutes allow (repo is private)
+- Logout does not revoke the JWT server-side (expires naturally); add a token version in D1 if needed
+- Bookmark names are case-sensitive (GitHub renames/case changes create duplicates)
+- Re-scraping a date can leave stale per-language files from the earlier run
+- css-what moderate advisories (via cheerio) - bump when cheerio moves to css-what 8

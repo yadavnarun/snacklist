@@ -1,4 +1,5 @@
 import { siteOrigin } from "../lib/http.js";
+import { edgeCached } from "../lib/edge-cache.js";
 import { getJSON } from "../lib/data.js";
 import { escapeXml } from "./feed.js";
 import { summarizeWeek, compareWeeks, previousWeek } from "../../public/js/lib/recap.js";
@@ -45,7 +46,11 @@ export function recapItem({ week, summary, diff, origin }) {
 }
 
 /** GET /api/recap-feed: one RSS item per completed ISO week. */
-export async function onRequestGet({ request, env }) {
+export function onRequestGet(ctx) {
+  return edgeCached(ctx, () => buildRecapFeed(ctx));
+}
+
+async function buildRecapFeed({ request, env }) {
   const origin = siteOrigin(request, env);
   const [index, names] = await Promise.all([getJSON(env, "index.json"), getJSON(env, "analytics/names.json")]);
   const weeks = completedWeeks(index?.availableDates || []);

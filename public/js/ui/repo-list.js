@@ -35,7 +35,7 @@ export function repoRow(r, ctx) {
   const gainLabel = ctx.period === "weekly" ? "this week" : "today";
 
   return html`<li class="row" data-repo="${r.name}">
-    <span class="row-rank" aria-label="Rank ${r.rank}">${r.rank}</span>
+    <span class="row-rank"><span class="sr-only">Rank </span>${r.rank}</span>
     <div class="row-main">
       <div class="row-title">
         ${repoName(r.name)}

@@ -139,7 +139,7 @@ describe("weeks", async () => {
 });
 
 describe("language slugs", async () => {
-  const { langSlug, langPath, langFromPath } = await import("../public/js/lib/format.js");
+  const { langSlug, langPath, langHref, langFromPath } = await import("../public/js/lib/format.js");
   const { sanitizeLang } = await import("../functions/lib/http.js");
   const langs = ["c#", "c++", "jupyter notebook", "objective-c", "visual basic .net"];
 
@@ -159,5 +159,16 @@ describe("language slugs", async () => {
     assert.equal(langFromPath(encodeURIComponent("c#"), langs), "c#");
     assert.equal(langFromPath("visual-basic-.net", langs), "visual basic .net");
     assert.equal(langFromPath("cobol", langs), null);
+  });
+
+  it("encodes hrefs so # and % survive navigation", () => {
+    assert.equal(langHref("c#"), "/lang/c%23"); // raw "#" would start a fragment -> /lang/c
+    assert.equal(langHref("Jupyter Notebook"), "/lang/jupyter-notebook");
+  });
+
+  it("never throws on malformed or pre-decoded segments", () => {
+    assert.equal(langFromPath("%E0%A4", langs), null);
+    assert.equal(langFromPath("100%", langs), null);
+    assert.equal(langFromPath("c#", langs), "c#"); // router already decoded it
   });
 });

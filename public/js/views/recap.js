@@ -3,7 +3,7 @@
 import { html, mount, on, toast, copyText } from "../lib/dom.js";
 import { api, getJSON, firstSeenIndex } from "../lib/api.js";
 import { summarizeWeek, compareWeeks, previousWeek } from "../lib/recap.js";
-import { formatNum, formatDay, isoWeek, weekRange, addDays, plural, langPath } from "../lib/format.js";
+import { formatNum, formatDay, isoWeek, weekRange, addDays, plural, langHref } from "../lib/format.js";
 import { repoName, langDot, saveButton, emptyState, errorState } from "../ui/repo-list.js";
 import { langBar, meter } from "../ui/charts.js";
 import { icon } from "../ui/icons.js";
@@ -29,7 +29,7 @@ export async function renderRecap(el, { rest }) {
   const prevWeek = mon > oldest ? isoWeek(addDays(mon, -1)) : null;
   const nextWeek = sun < latest ? isoWeek(addDays(sun, 1)) : null;
   const partial = sun > latest;
-  document.title = `Recap ${week} · Snacklist`;
+  if (el.isConnected) document.title = `Recap ${week} · Snacklist`; // a newer navigation may have replaced this view
 
   const nav = html`<div class="date-nav">
     <a class="icon-btn" ${prevWeek ? html`href="/recap/${prevWeek}"` : html`aria-disabled="true"`} aria-label="Previous week" title="Previous week ([)">${icon("chevL")}</a>
@@ -116,7 +116,7 @@ export async function renderRecap(el, { rest }) {
       ${diff ? html`<section class="panel">
         <header class="panel-head"><h2>${icon("chart")}Language shift</h2><p>Share of the list vs. <a href="/recap/${prevWeekId}">last week</a></p></header>
         ${diff.shifts.length
-          ? html`<ol class="mini">${diff.shifts.slice(0, 8).map((s) => html`<li><a class="row-name" href="/lang/${langPath(s.language)}">${s.language}</a><span class="mini-val ${s.delta > 0 ? "up" : "down"}">${pct(s.delta)}</span><span class="mini-sub">${Math.round(s.before * 100)}% → ${Math.round(s.now * 100)}%</span></li>`)}</ol>`
+          ? html`<ol class="mini">${diff.shifts.slice(0, 8).map((s) => html`<li><a class="row-name" href="${langHref(s.language)}">${s.language}</a><span class="mini-val ${s.delta > 0 ? "up" : "down"}">${pct(s.delta)}</span><span class="mini-sub">${Math.round(s.before * 100)}% → ${Math.round(s.now * 100)}%</span></li>`)}</ol>`
           : html`<p class="empty-mini">Same language mix as last week.</p>`}
       </section>
 

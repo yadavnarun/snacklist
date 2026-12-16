@@ -15,7 +15,7 @@ export async function onRequestGet({ request, env }) {
 
   const key = `snapshots/${date}/${period}-${lang}.json`;
   const object = await env.ARCHIVE_BUCKET.get(key);
-  if (!object) return publicJson({ error: "Not found", key }, { status: 404 });
+  if (!object) return publicJson({ error: "No snapshot for that date, period and language" }, { status: 404 });
 
   return publicR2(object, 1800);
 }

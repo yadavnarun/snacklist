@@ -17,6 +17,21 @@ export async function renderSaved(el) {
   ]);
 
   const draw = () => {
+    // Redraws replace the list; keep keyboard focus on the same row position (e.g. after unsaving).
+    const activeRow = document.activeElement?.closest?.(".row[data-repo]");
+    const activeIdx = activeRow ? [...el.querySelectorAll(".row[data-repo]")].indexOf(activeRow) : -1;
+    const activeSel = activeRow && document.activeElement.matches("[data-save]") ? "[data-save]" : "a, button";
+    render();
+    if (activeIdx >= 0) {
+      const rowsNow = el.querySelectorAll(".row[data-repo]");
+      const target = rowsNow[Math.min(activeIdx, rowsNow.length - 1)];
+      const fallback = el.querySelector("h1");
+      fallback?.setAttribute("tabindex", "-1");
+      (target?.querySelector(activeSel) || fallback)?.focus();
+    }
+  };
+
+  const render = () => {
     const names = bookmarks.list();
     const items = names
       .map((n) => ({ name: n, h: freq.get(n), rank: today.get(n) }))

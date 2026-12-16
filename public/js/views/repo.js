@@ -1,6 +1,6 @@
 import { html, mount, on, toast, copyText } from "../lib/dom.js";
 import { api, frequencyIndex } from "../lib/api.js";
-import { formatNum, formatFull, formatDay, daysBetween, plural, langPath } from "../lib/format.js";
+import { formatNum, formatFull, formatDay, daysBetween, plural, langHref } from "../lib/format.js";
 import { langDot, saveButton, emptyState } from "../ui/repo-list.js";
 import { dotStrip, calendar, gainBars } from "../ui/charts.js";
 import { icon } from "../ui/icons.js";
@@ -24,7 +24,7 @@ export async function renderRepo(el, { rest }) {
   if (!/^[\w.-]+\/[\w.-]+$/.test(name)) {
     return mount(el, emptyState({ title: "Unknown repository", action: html`<a class="btn" href="/">Back to Today</a>` }));
   }
-  document.title = `${name} · Snacklist`;
+  if (el.isConnected) document.title = `${name} · Snacklist`; // a newer navigation may have replaced this view
   mount(el, html`<div class="page"><header class="page-head"><p class="eyebrow">Repository</p><h1 class="repo-h1">${name}</h1></header><i class="sk sk-card"></i></div>`);
 
   const [meta, r, streaks] = await Promise.all([
@@ -44,7 +44,7 @@ export async function renderRepo(el, { rest }) {
     <div class="repo-actions">
       <a class="btn btn-primary" href="https://github.com/${canonical}" target="_blank" rel="noopener">${icon("github")}Open on GitHub${icon("ext", { size: 13 })}</a>
       ${saveButton(canonical, { label: true })}
-      ${r?.language ? html`<a class="lang-link" href="/lang/${langPath(r.language)}" title="${r.language} on GitHub Trending">${langDot(r.language, r.languageColor)}</a>` : ""}
+      ${r?.language ? html`<a class="lang-link" href="${langHref(r.language)}" title="${r.language} on GitHub Trending">${langDot(r.language, r.languageColor)}</a>` : ""}
     </div>
   </header>`;
 

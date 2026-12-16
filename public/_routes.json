@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "description": "Paths that invoke Pages Functions; everything else is served as a static asset. Kept in sync with functions/ by tests/security-headers.test.js.",
+  "include": [
+    "/api/*",
+    "/badge/*",
+    "/repo/*",
+    "/archive",
+    "/archive/*",
+    "/recap",
+    "/recap/*",
+    "/lang",
+    "/lang/*",
+    "/insights",
+    "/saved",
+    "/sitemap.xml",
+    "/robots.txt"
+  ],
+  "exclude": []
+}

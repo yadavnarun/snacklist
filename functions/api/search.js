@@ -1,5 +1,6 @@
 import { publicJson } from "../lib/http.js";
 import { getJSON } from "../lib/data.js";
+import { edgeCached } from "../lib/edge-cache.js";
 
 export const MAX_RESULTS = 50;
 
@@ -21,7 +22,11 @@ export function rankMatches(repos, q) {
 }
 
 /** Searches every repo that ever trended (names index) plus 90-day details (descriptions). */
-export async function onRequestGet({ request, env }) {
+export function onRequestGet(ctx) {
+  return edgeCached(ctx, () => search(ctx));
+}
+
+async function search({ request, env }) {
   const q = (new URL(request.url).searchParams.get("q") || "").trim().toLowerCase().slice(0, 100);
   if (q.length < 2) return publicJson({ error: "Query must be at least 2 characters" }, { status: 400 });
 

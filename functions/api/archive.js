@@ -1,4 +1,5 @@
 import { publicJson, isValidDate, sanitizeLang } from "../lib/http.js";
+import { edgeCached } from "../lib/edge-cache.js";
 
 export const MAX_DATE_RANGE_DAYS = 90;
 
@@ -13,7 +14,7 @@ export function getDateRange(from, to) {
   return dates;
 }
 
-export async function onRequestGet({ request, env }) {
+async function handle({ request, env }) {
   const url = new URL(request.url);
   const from = url.searchParams.get("from");
   const to = url.searchParams.get("to");
@@ -41,4 +42,9 @@ export async function onRequestGet({ request, env }) {
   const snapshots = await Promise.all(objects.filter(Boolean).map((o) => o.json()));
 
   return publicJson({ from, to, period, lang, count: snapshots.length, snapshots }, { maxAge: 3600 });
+}
+
+/** Same response for every visitor; served from the edge cache when warm. */
+export function onRequestGet(ctx) {
+  return edgeCached(ctx, () => handle(ctx));
 }

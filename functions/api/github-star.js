@@ -1,7 +1,7 @@
 import { getAuthUser } from "../lib/auth.js";
 import { privateJson, unauthorized, isValidRepoName, siteOrigin } from "../lib/http.js";
 import { decryptToken } from "../lib/token-crypto.js";
-import { findOrCreateList, repoNodeId, listsContaining, setRepoLists, setStarred } from "../lib/github.js";
+import { findOrCreateList, repoNodeId, listsContaining, setRepoLists, setStarred, IncompleteListError } from "../lib/github.js";
 
 async function getSnacklistListId(token, env, request, userId, cached) {
   if (cached) return cached;
@@ -59,7 +59,13 @@ export async function onRequestPost({ request, env }) {
       await setRepoLists(token, id, memberships.filter((l) => l !== listId));
     }
   } catch (err) {
-    return privateJson({ error: `GitHub sync failed: ${err.message}` }, { status: 502 });
+    // Details go to logs, not to the client.
+    console.error("github-star failed", err);
+    const tooBig = err instanceof IncompleteListError;
+    return privateJson(
+      { error: tooBig ? "Your GitHub lists are too large to update safely; saved here only." : "GitHub sync failed. Try again." },
+      { status: tooBig ? 409 : 502 }
+    );
   }
 
   return privateJson({ ok: true });

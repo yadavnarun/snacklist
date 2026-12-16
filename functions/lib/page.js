@@ -8,7 +8,8 @@ import { DEFAULT_META } from "./page-meta.js";
 export async function renderShell({ request, env }, meta = DEFAULT_META) {
   const origin = siteOrigin(request, env);
   const url = new URL(request.url);
-  const canonical = `${origin}${url.pathname.replace(/\/+$/, "") || "/"}`;
+  // meta.path lets a page canonicalise variants (e.g. /repo/a/b/extra -> /repo/a/b).
+  const canonical = `${origin}${meta.path || url.pathname.replace(/\/+$/, "") || "/"}`;
   const shell = await env.ASSETS.fetch(new URL("/", request.url));
 
   const setContent = (value) => ({ element: (el) => el.setAttribute("content", value) });

@@ -6,8 +6,11 @@ export const PUBLIC_CORS = {
 export const REPO_NAME_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** A real calendar date in YYYY-MM-DD form (rejects 2026-02-31, which Date() would roll over). */
 export function isValidDate(str) {
-  return typeof str === "string" && DATE_RE.test(str) && !isNaN(new Date(str).getTime());
+  if (typeof str !== "string" || !DATE_RE.test(str)) return false;
+  const d = new Date(`${str}T00:00:00Z`);
+  return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === str;
 }
 
 export function isValidRepoName(name) {

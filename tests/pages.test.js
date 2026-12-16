@@ -196,3 +196,83 @@ describe("language pages", async () => {
     assert.ok(xml.includes("<loc>https://s.example/lang/jupyter-notebook</loc>"));
   });
 });
+
+describe("edge cache", async () => {
+  const { edgeCached } = await import("../functions/lib/edge-cache.js");
+  const fakeCache = () => {
+    const store = new Map();
+    return { store, match: async (req) => store.get(req.url)?.clone(), put: async (req, res) => void store.set(req.url, res) };
+  };
+
+  it("builds once, then serves public responses from the cache", async () => {
+    const cache = fakeCache();
+    globalThis.caches = { default: cache };
+    let builds = 0;
+    const build = async () => (builds++, new Response("x", { headers: { "Cache-Control": "public, max-age=60" } }));
+    const ctx = { request: new Request("https://s.example/api/search?q=ab") };
+    await edgeCached(ctx, build);
+    const second = await edgeCached(ctx, build);
+    assert.equal(builds, 1);
+    assert.equal(await second.text(), "x");
+    delete globalThis.caches;
+  });
+
+  it("never caches errors or private responses", async () => {
+    const cache = fakeCache();
+    globalThis.caches = { default: cache };
+    await edgeCached({ request: new Request("https://s.example/a") }, async () => new Response("no", { status: 500, headers: { "Cache-Control": "public, max-age=60" } }));
+    await edgeCached({ request: new Request("https://s.example/b") }, async () => new Response("me", { headers: { "Cache-Control": "private, no-store" } }));
+    assert.equal(cache.store.size, 0);
+    delete globalThis.caches;
+  });
+});
+
+describe("page canonicals and soft 404s", async () => {
+  const { onRequestGet: repoPage } = await import("../functions/repo/[[path]].js");
+  const { onRequestGet: archivePage } = await import("../functions/archive/[[path]].js");
+  const { isValidDate } = await import("../functions/lib/http.js");
+
+  function capture() {
+    const seen = {};
+    globalThis.HTMLRewriter = class {
+      on(sel, h) { (this.h ||= []).push([sel, h]); return this; }
+      transform(res) {
+        for (const [sel, h] of this.h) {
+          h.element?.({
+            setInnerContent: (v) => (seen[sel] = v),
+            setAttribute: (k, v) => (seen[`${sel}@${k}`] = v),
+            append: (v) => (seen[`${sel}+`] = v),
+          });
+        }
+        return res;
+      }
+    };
+    return seen;
+  }
+  const shellEnv = (store) => Object.assign(makeEnv(store), { ASSETS: { fetch: async () => new Response("<html></html>") } });
+
+  it("canonicalises extra repo path segments", async () => {
+    const seen = capture();
+    const env = shellEnv({ "analytics/history/a.json": { repos: { "acme/rocket": HISTORY } } });
+    await repoPage({ request: new Request("https://s.example/repo/acme/rocket/extra"), env, params: { path: ["acme", "rocket", "extra"] } });
+    assert.equal(seen['link[rel="canonical"]@href'], "https://s.example/repo/acme/rocket");
+  });
+
+  it("noindexes impossible and unarchived dates", async () => {
+    const env = shellEnv({ "index.json": { availableDates: ["2026-12-01"] } });
+    for (const d of ["2026-02-31", "2026-11-30", "foo"]) {
+      const seen = capture();
+      await archivePage({ request: new Request(`https://s.example/archive/${d}`), env, params: { path: [d] } });
+      assert.match(seen["head+"] || "", /noindex/, d);
+    }
+    const seen = capture();
+    await archivePage({ request: new Request("https://s.example/archive/2026-12-01"), env, params: { path: ["2026-12-01"] } });
+    assert.equal(seen["head+"], undefined);
+  });
+
+  it("validates real calendar dates", () => {
+    assert.equal(isValidDate("2026-02-31"), false);
+    assert.equal(isValidDate("2028-02-29"), true);
+    assert.equal(isValidDate("2026-13-01"), false);
+  });
+});

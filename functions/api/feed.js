@@ -1,5 +1,6 @@
 import { siteOrigin, sanitizeLang } from "../lib/http.js";
 import { getJSON } from "../lib/data.js";
+import { edgeCached } from "../lib/edge-cache.js";
 
 const MAX_ITEMS = 25;
 
@@ -8,7 +9,7 @@ const MAX_ITEMS = 25;
  *   /api/feed                         daily, all languages
  *   /api/feed?lang=rust&period=weekly any language/period combination
  */
-export async function onRequestGet({ request, env }) {
+async function handle({ request, env }) {
   const url = new URL(request.url);
   const origin = siteOrigin(request, env);
   const period = url.searchParams.get("period") === "weekly" ? "weekly" : "daily";
@@ -72,4 +73,9 @@ export function buildFeed(repos, { date, period = "daily", lang = "all", origin 
 ${items}
   </channel>
 </rss>`;
+}
+
+/** Same response for every visitor; served from the edge cache when warm. */
+export function onRequestGet(ctx) {
+  return edgeCached(ctx, () => handle(ctx));
 }

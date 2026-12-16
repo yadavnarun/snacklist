@@ -90,7 +90,9 @@ describe("PUT /api/bookmarks", () => {
     const db = recordingDB();
     const res = await authedPut({ bookmarks: ["a/b", "a/b", "c/d"] }, db);
     assert.equal((await res.json()).count, 2);
-    assert.equal(db.calls.filter((c) => c.sql.includes("INSERT")).length, 2);
+    const inserts = db.calls.filter((c) => c.sql.includes("INSERT"));
+    assert.equal(inserts.length, 1); // one multi-row statement
+    assert.equal((inserts[0].sql.match(/\(\?, \?\)/g) || []).length, 2);
   });
 
   it("rejects oversized payloads", async () => {
@@ -114,7 +116,7 @@ describe("POST /api/github-star list sync", () => {
   afterEach(() => { globalThis.fetch = realFetch; });
 
   // A fake GitHub: the repo lives in the user's "work" list and "snacklist" list.
-  function fakeGitHub(memberships) {
+  function fakeGitHub(memberships, opts = {}) {
     const mutations = [];
     const restCalls = [];
     globalThis.fetch = async (url, init = {}) => {
@@ -129,12 +131,11 @@ describe("POST /api/github-star list sync", () => {
         return reply({ updateUserListsForItem: { clientMutationId: null } });
       }
       if (query.includes("repository(owner")) return reply({ repository: { id: "R_1" } });
-      if (query.includes("node(id")) {
-        const has = memberships.includes(variables.id);
-        return reply({ node: { items: { nodes: has ? [{ nameWithOwner: "acme/rocket" }] : [], pageInfo: { hasNextPage: false } } } });
-      }
+      const items = (id) => ({ nodes: memberships.includes(id) ? [{ nameWithOwner: "acme/rocket" }] : [], pageInfo: { hasNextPage: false, endCursor: null } });
+      if (query.includes("node(id")) return reply({ node: { items: items(variables.id) } });
       if (query.includes("viewer { lists")) {
-        return reply({ viewer: { lists: { nodes: [{ id: "L_work", name: "work" }, { id: "L_snack", name: "snacklist" }, { id: "L_other", name: "other" }] } } });
+        const nodes = (opts.lists || ["L_work", "L_snack", "L_other"]).map((id) => ({ id, name: id === "L_snack" ? "snacklist" : id, items: items(id) }));
+        return reply({ viewer: { lists: { pageInfo: { hasNextPage: !!opts.moreLists }, nodes } } });
       }
       throw new Error(`unexpected query ${query}`);
     };
@@ -175,6 +176,26 @@ describe("POST /api/github-star list sync", () => {
     assert.equal(res.status, 200);
     assert.deepEqual(gh.restCalls, ["PUT"]);
     assert.deepEqual(gh.mutations, [["L_work", "L_snack"]]);
+  });
+
+  it("refuses to edit memberships when it can't see every list (fails closed)", async () => {
+    const gh = fakeGitHub(["L_work"], { moreLists: true });
+    const res = await call("star");
+    assert.equal(res.status, 409);
+    assert.deepEqual(gh.mutations, []);
+    assert.ok(!(await res.json()).error.includes("L_"), "no internal details leak");
+  });
+
+  it("reads all list memberships in one GitHub call (subrequest budget)", async () => {
+    const lists = Array.from({ length: 60 }, (_, i) => `L_${i}`).concat("L_snack");
+    const gh = fakeGitHub(["L_3"], { lists });
+    let graphqlCalls = 0;
+    const inner = globalThis.fetch;
+    globalThis.fetch = (url, init) => (String(url).includes("graphql") && graphqlCalls++, inner(url, init));
+    const res = await call("star");
+    assert.equal(res.status, 200);
+    assert.deepEqual(gh.mutations, [["L_3", "L_snack"]]);
+    assert.ok(graphqlCalls <= 4, `expected a handful of GraphQL calls for 61 lists, got ${graphqlCalls}`);
   });
 
   it("bookmarking an already-listed repo makes no list mutation", async () => {
@@ -218,5 +239,25 @@ describe("PUT/DELETE /api/bookmarks/:owner/:repo", () => {
 
     assert.equal((await onRequestDelete({ request: req("DELETE"), env: { JWT_SECRET: SECRET, DB: db(0) }, params: { repo: ["a", "..", "b"] } })).status, 400);
     assert.equal((await onRequestPut({ request: new Request("https://x.test/x", { method: "PUT" }), env: { JWT_SECRET: SECRET, DB: db(0) }, params: { repo: ["a", "b"] } })).status, 401);
+  });
+});
+
+describe("API middleware", async () => {
+  const { onRequest } = await import("../functions/api/_middleware.js");
+  const ok = async () => new Response("ok");
+  const run = (method, url, headers = {}) => onRequest({ request: new Request(url, { method, headers }), next: ok, env: {} });
+
+  it("allows HEAD on read endpoints (feed validators, link checkers)", async () => {
+    assert.equal((await run("HEAD", "https://s.example/api/feed")).status, 200);
+  });
+
+  it("rejects cross-origin writes even with a cookie (CSRF from sibling subdomains)", async () => {
+    assert.equal((await run("POST", "https://s.example/api/github-star", { Origin: "https://evil.example.com" })).status, 403);
+    assert.equal((await run("PUT", "https://s.example/api/bookmarks", { Origin: "https://s.example" })).status, 200);
+    assert.equal((await run("PUT", "https://s.example/api/bookmarks")).status, 200); // non-browser clients send no Origin
+  });
+
+  it("keeps the seed endpoint off in production", async () => {
+    assert.equal((await run("PUT", "https://snacklist.example/api/_seed?key=x")).status, 405);
   });
 });
