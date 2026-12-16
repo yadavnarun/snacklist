@@ -1,0 +1,20 @@
+# Security fixes arrive as soon as an advisory lands (repo setting). These are the routine
+# version bumps: one grouped PR per ecosystem per month, so the Test workflow vets each batch.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      npm:
+        patterns: ["*"]
+    open-pull-requests-limit: 2
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
