@@ -14,11 +14,11 @@
     "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1037.0",
+    "@aws-sdk/client-s3": "^3.1198.0",
     "cheerio": "^1.0.0"
   },
   "devDependencies": {
-    "wrangler": "^4.0.0"
+    "wrangler": "^4.177.0"
   },
   "description": "Every GitHub Trending list, archived twice a day.",
   "license": "MIT",
